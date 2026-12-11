@@ -437,8 +437,9 @@
       document.getElementById("mainApp").classList.remove("hidden");
 
       if (isFirebaseConfigured && db) {
-        await asegurarFlotaInicial();
+        renderFlota(); // muestra la flota de inmediato; los listeners la actualizan
         iniciarListenersFirebase();
+        await asegurarFlotaInicial();
       } else {
         cargarDesdeLocalStorage();
         window.addEventListener("storage", cargarDesdeLocalStorage);

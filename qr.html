@@ -887,7 +887,10 @@
         document.getElementById("formFacturaBody").classList.add("hidden");
         document.getElementById("exitoFacturaBody").classList.remove("hidden");
       } catch (e) {
-        errEl.textContent = "Error al registrar solicitud. Intenta nuevamente.";
+        // Los errores propios (ej. número de operación repetido) se muestran tal cual
+        errEl.textContent = (e && e.message && e.message.includes("operación"))
+          ? e.message
+          : "Error al registrar solicitud. Intenta nuevamente.";
         errEl.classList.remove("hidden");
       } finally {
         btn.disabled = false;
