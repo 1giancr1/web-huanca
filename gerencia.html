@@ -329,8 +329,8 @@
 
   <script type="module">
     import {
-      db, collection, doc, updateDoc, onSnapshot, query, orderBy,
-      isFirebaseConfigured, EMPRESA_CONFIG, FLOTA_INICIAL, asegurarFlotaInicial
+      db, collection, doc, updateDoc, onSnapshot, query, orderBy, runTransaction,
+      isFirebaseConfigured, EMPRESA_CONFIG, FLOTA_INICIAL, asegurarFlotaInicial, estaBloqueada
     } from "./firebase-config.js";
 
     let solicitudes = [];
@@ -385,7 +385,7 @@
     function iniciarListenersFirebase() {
       onSnapshot(collection(db, "unidades"), (snap) => {
         const arr = [];
-        snap.forEach(d => arr.push(d.data()));
+        snap.forEach(d => arr.push({ id: d.id, ...d.data() }));
         arr.sort((a, b) => a.numero.localeCompare(b.numero));
         if (arr.length) unidades = arr;
         renderFlota();
@@ -443,7 +443,7 @@
           </div>
           <div class="flex items-center gap-2 pt-1">
             <select id="selRet-${r.id}" class="flex-1 rounded-xl bg-[#f8fafa] border border-slate-300 px-2.5 py-1.5 text-xs font-semibold text-[#082022]">
-              ${unidades.filter(u => Number(u.deuda) <= 100).map(u => `<option value="${u.numero}">Unidad #${u.numero} (${u.chofer})</option>`).join("")}
+              ${unidades.filter(u => !estaBloqueada(u)).map(u => `<option value="${u.numero}">Unidad #${u.numero} (${u.chofer})</option>`).join("")}
             </select>
             <button onclick="window.asignarRetorno('${r.id}')" type="button" class="bg-[#082022] hover:bg-[#0e3336] text-white font-bold px-3.5 py-1.5 rounded-xl text-xs transition">
               Asignar
@@ -483,8 +483,12 @@
 
       cont.innerHTML = filtradas.map(s => {
         const monto = Number(s.monto || 0);
-        const retencion = +(monto * (pctRet / 100)).toFixed(2);
         const est = s.estado || "pendiente";
+        // Si ya se emitió, se muestra lo que realmente se retuvo; si no, lo que se retendría hoy
+        const pctMostrar = est === "emitida" && s.pctRetencion != null ? s.pctRetencion : pctRet;
+        const retencion = est === "emitida" && s.retencionAplicada != null
+          ? Number(s.retencionAplicada)
+          : (s.metodoPago === "conductor" ? +(monto * (pctRet / 100)).toFixed(2) : 0);
 
         let badgeEstado = `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800">PENDIENTE CONSTANCIA</span>`;
         if (est === "constancia_enviada") {
@@ -508,7 +512,7 @@
                 ${badgeEstado}
               </div>
               <p class="text-slate-700"><b>Ruta:</b> ${s.ruta} • <b>Concepto:</b> ${s.concepto}</p>
-              <p class="text-slate-500"><b>Contacto:</b> ${s.contacto} • <b>Pago:</b> ${s.metodoPago === 'conductor' ? 'Al conductor' : 'Cuenta SAC'} • <b>Retención SAC (${pctRet}%):</b> S/ ${retencion.toFixed(2)}</p>
+              <p class="text-slate-500"><b>Contacto:</b> ${s.contacto} • <b>Pago:</b> ${s.metodoPago === 'conductor' ? 'Al conductor' : 'Cuenta SAC'} • <b>Retención SAC (${s.metodoPago === 'conductor' ? pctMostrar + '%' : 'no aplica'}):</b> S/ ${retencion.toFixed(2)}</p>
             </div>
             <div class="flex flex-wrap items-center justify-between lg:justify-end gap-2.5 pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-200">
               <div class="text-left lg:text-right mr-1">
@@ -586,30 +590,52 @@
       const monto = Number(s.monto || 0);
       const base = +(monto / 1.18).toFixed(2);
       const igv = +(monto - base).toFixed(2);
-      const pctRet = parseFloat(document.getElementById("inputRetencion").value) || 22;
-      const retencion = +(monto * (pctRet / 100)).toFixed(2);
-
-      if (s.estado !== "emitida" && s.metodoPago === "conductor") {
-        const u = unidades.find(x => x.id === s.unidadId);
-        if (u) {
-          const nuevaDeuda = +(Number(u.deuda || 0) + retencion).toFixed(2);
-          const activo = nuevaDeuda <= EMPRESA_CONFIG.limiteDeudaBloqueo;
-          if (isFirebaseConfigured && db) {
-            await updateDoc(doc(db, "unidades", u.id), { deuda: nuevaDeuda, activo });
-          } else {
-            u.deuda = nuevaDeuda;
-            u.activo = activo;
-            renderFlota();
-          }
-        }
-      }
+      const pctRet = parseFloat(document.getElementById("inputRetencion").value) || EMPRESA_CONFIG.retencionPorDefecto;
+      const retencion = s.metodoPago === "conductor" ? +(monto * (pctRet / 100)).toFixed(2) : 0;
 
       if (isFirebaseConfigured && db) {
-        await updateDoc(doc(db, "solicitudes", id), { estado: "emitida" });
+        // Transacción: lee el estado y la deuda reales en la base y aplica la retención UNA sola vez,
+        // aunque se haga doble clic o dos personas emitan a la vez.
+        try {
+          await runTransaction(db, async (tx) => {
+            const solRef = doc(db, "solicitudes", id);
+            const solSnap = await tx.get(solRef);
+            if (!solSnap.exists()) throw new Error("La solicitud ya no existe.");
+            if (solSnap.data().estado === "emitida") return; // ya emitida: no volver a cobrar
+
+            let uRef = null, uSnap = null;
+            if (retencion > 0 && s.unidadId && s.unidadId !== "POR_DEFINIR") {
+              uRef = doc(db, "unidades", s.unidadId);
+              uSnap = await tx.get(uRef);
+            }
+            if (uSnap && uSnap.exists()) {
+              const nuevaDeuda = +(Number(uSnap.data().deuda || 0) + retencion).toFixed(2);
+              tx.update(uRef, { deuda: nuevaDeuda, activo: nuevaDeuda <= EMPRESA_CONFIG.limiteDeudaBloqueo });
+            }
+            tx.update(solRef, {
+              estado: "emitida",
+              pctRetencion: retencion > 0 ? pctRet : 0,
+              retencionAplicada: uSnap && uSnap.exists() ? retencion : 0
+            });
+          });
+        } catch (e) {
+          alert("No se pudo emitir la factura: " + e.message);
+          return;
+        }
       } else {
-        s.estado = "emitida";
-        localStorage.setItem("sh_solicitudes", JSON.stringify(solicitudes));
-        renderSolicitudes();
+        if (s.estado !== "emitida") {
+          const u = unidades.find(x => x.id === s.unidadId);
+          if (u && retencion > 0) {
+            u.deuda = +(Number(u.deuda || 0) + retencion).toFixed(2);
+            u.activo = u.deuda <= EMPRESA_CONFIG.limiteDeudaBloqueo;
+            renderFlota();
+          }
+          s.estado = "emitida";
+          s.pctRetencion = retencion > 0 ? pctRet : 0;
+          s.retencionAplicada = u ? retencion : 0;
+          localStorage.setItem("sh_solicitudes", JSON.stringify(solicitudes));
+          renderSolicitudes();
+        }
       }
 
       document.getElementById("detalleFacturaModal").innerHTML = `
@@ -646,7 +672,7 @@ Gracias por viajar con nosotros.`);
       const tbody = document.getElementById("tablaFlotaBody");
       tbody.innerHTML = unidades.map(u => {
         const deuda = Number(u.deuda || 0);
-        const bloq = deuda > EMPRESA_CONFIG.limiteDeudaBloqueo || u.activo === false;
+        const bloq = estaBloqueada(u);
         return `
           <tr class="hover:bg-[#f8fafa] transition-colors">
             <td class="p-3 font-extrabold text-[#082022]">#${u.numero}</td>
@@ -715,7 +741,9 @@ Gracias por viajar con nosotros.`);
     };
 
     function recalcularFinanzas() {
-      const totalVentas = solicitudes.reduce((acc, s) => acc + Number(s.monto || 0), 0);
+      // Solo cuentan las facturas ya emitidas (las pendientes aún no generan IGV ni ingreso)
+      const emitidas = solicitudes.filter(s => s.estado === "emitida");
+      const totalVentas = emitidas.reduce((acc, s) => acc + Number(s.monto || 0), 0);
       const baseVentas = totalVentas / 1.18;
       const igvVentas = totalVentas - baseVentas;
 
@@ -729,8 +757,12 @@ Gracias por viajar con nosotros.`);
       const tasaRenta = parseFloat(document.getElementById("selectRegimen").value) || 0.01;
       const rentaMensual = baseVentas * tasaRenta;
 
-      const pctRet = (parseFloat(document.getElementById("inputRetencion").value) || 22) / 100;
-      const retencionesBrutas = totalVentas * pctRet;
+      // Ingreso SAC = % de retención sobre las ventas emitidas (se usa el % con que se emitió cada una, si existe)
+      const pctRet = (parseFloat(document.getElementById("inputRetencion").value) || EMPRESA_CONFIG.retencionPorDefecto) / 100;
+      const retencionesBrutas = emitidas.reduce((acc, s) => {
+        const pct = s.pctRetencion ? s.pctRetencion / 100 : pctRet;
+        return acc + Number(s.monto || 0) * pct;
+      }, 0);
       const gananciaEstimada = retencionesBrutas - igvNeto - rentaMensual;
 
       document.getElementById("kpiVentas").textContent = `S/ ${totalVentas.toFixed(2)}`;

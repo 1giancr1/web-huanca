@@ -384,8 +384,11 @@
   <script type="module">
     import {
       db, doc, onSnapshot, addDoc, collection, query, orderBy, serverTimestamp,
-      isFirebaseConfigured, EMPRESA_CONFIG, FLOTA_INICIAL
+      isFirebaseConfigured, EMPRESA_CONFIG, cargarFlota, generarTicket
     } from "./firebase-config.js";
+
+    // Flota real desde Firestore (FLOTA_INICIAL solo como respaldo sin conexión)
+    let flota = await cargarFlota();
 
     const params = new URLSearchParams(window.location.search);
     const unidadParam = (params.get("unidad") || params.get("u") || "").trim();
@@ -396,7 +399,7 @@
     let ultimoRucConsultado = "";
 
     const pasajeroUnidadSelect = document.getElementById("pasajeroUnidadSelect");
-    FLOTA_INICIAL.forEach(u => {
+    flota.forEach(u => {
       const opt = document.createElement("option");
       opt.value = u.id;
       opt.textContent = `Unidad #${u.numero} — ${u.placa} (${u.chofer})`;
@@ -423,7 +426,7 @@
 
     if (unidadParam) {
       const numNorm = unidadParam.padStart(2, "0");
-      unidadQrDetectada = FLOTA_INICIAL.find(
+      unidadQrDetectada = flota.find(
         u => u.numero === numNorm || u.id.toLowerCase() === unidadParam.toLowerCase()
       ) || null;
     }
@@ -515,7 +518,7 @@
         horaTexto = `Hoy ${h} hrs`;
       }
 
-      const ticketCodigo = "RET-" + Math.floor(1000 + Math.random() * 9000);
+      const ticketCodigo = generarTicket("RET");
       const registroRetorno = {
         ticketCodigo,
         origen,
@@ -707,13 +710,13 @@
         return;
       }
 
-      const unidadObj = FLOTA_INICIAL.find(u => u.id === unidadSelVal);
+      const unidadObj = flota.find(u => u.id === unidadSelVal);
       const [metodoPago, subModalidadPago] = pagoSeleccionado.split("|");
       const modalidadTexto = metodoPago === "conductor"
         ? (subModalidadPago === "efectivo" ? "Cuenta Conductor (Efectivo)" : "Cuenta Conductor (Yape QR)")
         : "Cuenta S.A.C. (Yape / Cuenta Empresa)";
 
-      const ticketCodigo = "SH-" + Math.floor(1000 + Math.random() * 9000);
+      const ticketCodigo = generarTicket("SH");
       const registro = {
         ticketCodigo,
         ruc,
@@ -832,7 +835,8 @@
         const contactoNorm = String(s.contacto || "").toLowerCase().trim();
         const contactoDigitos = contactoNorm.replace(/\D/g, "");
 
-        const coincideTicket = ticketNorm && (ticketNorm === llaveLower || ticketNorm.endsWith(llaveLower));
+        // Ticket completo, con o sin prefijo "SH-" (ej. "SH-7K3P9Q" o "7K3P9Q")
+        const coincideTicket = ticketNorm && (ticketNorm === llaveLower || ticketNorm === "sh-" + llaveLower);
         const coincideCorreo = contactoNorm.includes("@") && contactoNorm === llaveLower;
         const coincideTelefono = llaveDigitos.length >= 7 && contactoDigitos.length >= 7 &&
           contactoDigitos.slice(-9) === llaveDigitos.slice(-9);
