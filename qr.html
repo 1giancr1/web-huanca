@@ -216,6 +216,12 @@
           </button>
         </div>
 
+        <!-- Aviso: unidad bloqueada → solo pago a la cuenta de la empresa -->
+        <div id="avisoUnidadBloqueada" class="hidden bg-rose-50 border border-rose-300 rounded-2xl px-3.5 py-3 text-xs text-rose-800 space-y-1">
+          <p class="font-extrabold text-rose-700">⚠️ Esta unidad tiene pagos pendientes con la empresa</p>
+          <p>Para recibir tu factura, paga a la <b>cuenta de Señor de Huanca Espinar S.A.C.</b> La factura se emitirá cuando confirmemos la recepción de tu pago. <b>No pagues al conductor si necesitas factura.</b></p>
+        </div>
+
         <!-- 1. Empresa / RUC -->
         <div>
           <label class="block text-[11px] font-bold uppercase text-slate-600 mb-1">1. Empresa o Mina a Facturar</label>
@@ -303,6 +309,13 @@
               <span class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-[#082022] text-[#c5b496]">S.A.C.</span>
             </button>
           </div>
+
+          <!-- Pago a la empresa: número de operación obligatorio -->
+          <div id="pasOperacionBox" class="hidden mt-2 p-3 bg-[#f4f7f7] rounded-xl border border-slate-200 space-y-1.5">
+            <label class="block text-[11px] font-bold uppercase text-slate-600">N° de operación de tu pago <span class="text-rose-600">*</span></label>
+            <input id="pasOperacionInput" type="text" placeholder="Número de operación Yape / transferencia" class="w-full rounded-lg bg-white border border-slate-300 px-3 py-2 text-xs font-bold text-[#082022]" />
+            <p class="text-[10px] text-slate-500">Tu factura se emite cuando confirmemos que el pago llegó a la cuenta de la empresa.</p>
+          </div>
         </div>
 
         <p id="pasFacturaError" class="hidden text-xs font-bold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2"></p>
@@ -326,11 +339,20 @@
               Copiar
             </button>
           </div>
-          <h2 class="text-base font-extrabold text-[#082022] mt-2">Solicitud Registrada en SUNAT Central</h2>
+          <h2 id="txtTituloExitoFactura" class="text-base font-extrabold text-[#082022] mt-2">Solicitud Registrada en Central</h2>
           <p class="text-xs text-slate-600 mt-1">Guarda tu código o usa tu WhatsApp/correo para revisar cuando tu PDF esté emitido.</p>
         </div>
 
         <div id="resumenFacturaBox" class="text-left bg-[#f8fafa] border border-slate-200 rounded-2xl p-3.5 text-xs space-y-1 text-slate-700"></div>
+
+        <!-- Aviso por WhatsApp a la central (el pasajero solo pulsa "Enviar") -->
+        <div class="space-y-1.5">
+          <p id="txtInstruccionWa" class="text-[11px] font-bold text-violet-800 bg-violet-50 border border-violet-200 rounded-xl px-3 py-2 text-left"></p>
+          <a id="btnWhatsappFactura" href="#" target="_blank"
+            class="block w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm text-center shadow-lg transition">
+            Enviar comprobante por WhatsApp
+          </a>
+        </div>
 
         <button id="btnIrAConsultarMiFactura" type="button"
           class="w-full py-3 rounded-2xl bg-[#082022] hover:bg-[#0e3336] text-white font-extrabold text-xs transition">
@@ -381,10 +403,27 @@
 
   </div>
 
+  <!-- Mensaje emergente al escanear el QR de una unidad bloqueada -->
+  <div id="modalAvisoBloqueo" class="hidden fixed inset-0 bg-[#082022]/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-3xl overflow-hidden shadow-2xl">
+      <div class="bg-rose-600 px-5 py-3.5">
+        <span class="text-[10px] font-extrabold uppercase tracking-wider text-rose-100">Aviso importante</span>
+        <h3 id="tituloAvisoBloqueo" class="text-base font-extrabold text-white">Conductor con pagos pendientes</h3>
+      </div>
+      <div class="p-5 space-y-3 text-xs text-slate-700">
+        <p>Esta unidad tiene pagos pendientes con la empresa. <b>La única forma de recibir tu factura es pagar a la cuenta de Señor de Huanca Espinar S.A.C.</b></p>
+        <p>Tu factura quedará <b>pendiente hasta que confirmemos la recepción del dinero</b>. No pagues al conductor si necesitas factura.</p>
+        <p id="lblCuentaAvisoBloqueo" class="font-bold text-[#082022] bg-[#f4f7f7] border border-slate-200 rounded-xl px-3 py-2"></p>
+        <button id="btnCerrarAvisoBloqueo" type="button" class="w-full py-3 rounded-xl bg-[#082022] hover:bg-[#0e3336] text-white font-extrabold">Entendido</button>
+      </div>
+    </div>
+  </div>
+
   <script type="module">
     import {
-      db, doc, onSnapshot, addDoc, collection, query, orderBy, serverTimestamp,
-      isFirebaseConfigured, EMPRESA_CONFIG, cargarFlota, generarTicket
+      db, doc, onSnapshot, addDoc, collection, query, orderBy, serverTimestamp, runTransaction,
+      isFirebaseConfigured, EMPRESA_CONFIG, cargarFlota, generarTicket, estaBloqueada,
+      refOperacion, normalizarOperacion, linkWhatsapp
     } from "./firebase-config.js";
 
     const params = new URLSearchParams(window.location.search);
@@ -453,6 +492,29 @@
     } else {
       activarTab("tabRetorno");
     }
+
+    // -----------------------------------------------------------------------
+    // UNIDAD BLOQUEADA: solo se permite pago a la cuenta de la empresa
+    // -----------------------------------------------------------------------
+    let unidadSeleccionadaBloqueada = false;
+    function aplicarRestriccionUnidad() {
+      const u = flota.find(x => x.id === pasajeroUnidadSelect.value);
+      unidadSeleccionadaBloqueada = !!(u && estaBloqueada(u));
+      document.getElementById("avisoUnidadBloqueada").classList.toggle("hidden", !unidadSeleccionadaBloqueada);
+      document.querySelectorAll('.pasPagoBtn[data-pago^="conductor"]').forEach(b => {
+        b.classList.toggle("hidden", unidadSeleccionadaBloqueada);
+      });
+      if (unidadSeleccionadaBloqueada) {
+        document.querySelector('.pasPagoBtn[data-pago^="empresa"]').click(); // única opción
+      }
+    }
+    pasajeroUnidadSelect.addEventListener("change", aplicarRestriccionUnidad);
+
+    document.getElementById("lblCuentaAvisoBloqueo").textContent =
+      `Yape S.A.C.: ${EMPRESA_CONFIG.yapeEmpresa} • ${EMPRESA_CONFIG.cuentaBCP}`;
+    document.getElementById("btnCerrarAvisoBloqueo").addEventListener("click", () => {
+      document.getElementById("modalAvisoBloqueo").classList.add("hidden");
+    });
 
     document.getElementById("btnCambiarUnidadQr").addEventListener("click", () => {
       document.getElementById("bloqueUnidadFijaQr").classList.add("hidden");
@@ -651,8 +713,15 @@
         });
         btn.classList.remove("border-slate-300", "bg-[#f8fafa]");
         btn.classList.add("border-2", "border-[#082022]", "bg-emerald-50/60");
+        document.getElementById("pasOperacionBox").classList.toggle("hidden", !pagoSeleccionado.startsWith("empresa"));
       });
     });
+
+    // Aplica la restricción al cargar (QR de una unidad bloqueada → aviso emergente)
+    aplicarRestriccionUnidad();
+    if (unidadQrDetectada && unidadSeleccionadaBloqueada) {
+      document.getElementById("modalAvisoBloqueo").classList.remove("hidden");
+    }
 
     let ultimoTicketGenerado = "";
     let ultimoContactoGenerado = "";
@@ -712,6 +781,18 @@
         errEl.classList.remove("hidden");
         return;
       }
+      const esPagoEmpresa = pagoSeleccionado.startsWith("empresa");
+      if (!esPagoEmpresa && unidadSeleccionadaBloqueada) {
+        errEl.textContent = "Esta unidad tiene pagos pendientes: para recibir factura debes pagar a la cuenta de la empresa.";
+        errEl.classList.remove("hidden");
+        return;
+      }
+      const operacion = document.getElementById("pasOperacionInput").value.trim();
+      if (esPagoEmpresa && !normalizarOperacion(operacion)) {
+        errEl.textContent = "Ingresa el número de operación de tu pago a la cuenta de la empresa.";
+        errEl.classList.remove("hidden");
+        return;
+      }
 
       const unidadObj = flota.find(u => u.id === unidadSelVal);
       const [metodoPago, subModalidadPago] = pagoSeleccionado.split("|");
@@ -735,8 +816,10 @@
         unidadNumero: unidadObj ? unidadObj.numero : "S/N",
         placa: unidadObj ? unidadObj.placa : "Por verificar",
         chofer: unidadObj ? unidadObj.chofer : "Asignación Central",
+        operacion: esPagoEmpresa ? operacion : "",
         registradoPor: "pasajero",
-        estado: "pendiente",
+        // Pago a la empresa: la factura se emite solo cuando gerencia confirme el dinero
+        estado: esPagoEmpresa ? "pago_por_verificar" : "pendiente",
         fechaTexto: new Date().toLocaleString("es-PE"),
         createdAt: isFirebaseConfigured ? serverTimestamp() : Date.now()
       };
@@ -746,7 +829,16 @@
       btn.textContent = "Registrando en Central...";
 
       try {
-        if (isFirebaseConfigured && db) {
+        if (isFirebaseConfigured && db && esPagoEmpresa) {
+          // Reserva el número de operación: no puede usarse dos veces
+          await runTransaction(db, async (tx) => {
+            const opSnap = await tx.get(refOperacion(operacion));
+            if (opSnap.exists()) throw new Error(`El número de operación ${operacion} ya fue registrado. Verifica el número o comunícate con la central.`);
+            const solRef = doc(collection(db, "solicitudes"));
+            tx.set(refOperacion(operacion), { tipo: "factura", solicitudId: solRef.id, ticket: ticketCodigo, monto, fechaMs: Date.now() });
+            tx.set(solRef, registro);
+          });
+        } else if (isFirebaseConfigured && db) {
           await addDoc(collection(db, "solicitudes"), registro);
         } else {
           const prev = JSON.parse(localStorage.getItem("sh_solicitudes") || "[]");
@@ -754,6 +846,31 @@
           localStorage.setItem("sh_solicitudes", JSON.stringify(prev));
           solicitudesCache = prev;
         }
+
+        // Mensaje de WhatsApp a la central, listo para enviar
+        const unidadTxt = unidadObj ? `Unidad #${unidadObj.numero} (${unidadObj.placa})` : "Unidad por confirmar";
+        const msgWa = esPagoEmpresa
+          ? `Hola, realicé el pago para mi factura.\n` +
+            `• Ticket: ${ticketCodigo} • ${unidadTxt}\n` +
+            `• RUC: ${ruc} – ${razonSocial}\n` +
+            `• Monto: S/ ${monto.toFixed(2)} • Operación: ${operacion}\n` +
+            `Adjunto captura del pago. Quedo atento a mi factura.`
+          : `Hola, registré mi solicitud de factura.\n` +
+            `• Ticket: ${ticketCodigo} • ${unidadTxt}\n` +
+            `• RUC: ${ruc} – ${razonSocial}\n` +
+            `• Monto: S/ ${monto.toFixed(2)} (pagado al conductor)\n` +
+            `Quedo atento a mi factura.`;
+        document.getElementById("btnWhatsappFactura").href = linkWhatsapp(EMPRESA_CONFIG.whatsappCentral, msgWa);
+        document.getElementById("btnWhatsappFactura").textContent = esPagoEmpresa
+          ? "Enviar comprobante por WhatsApp"
+          : "Avisar a la central por WhatsApp";
+        document.getElementById("txtInstruccionWa").textContent = esPagoEmpresa
+          ? "Último paso: pulsa el botón, adjunta en el chat la captura de tu Yape o transferencia y envía el mensaje. Tu factura se emite cuando confirmemos el pago."
+          : "Opcional: avisa a la central por WhatsApp para que te enviemos tu factura por ese chat.";
+        document.getElementById("txtTituloExitoFactura").textContent = esPagoEmpresa
+          ? "Solicitud registrada • Pago por verificar"
+          : "Solicitud registrada en Central";
+        document.getElementById("pasOperacionInput").value = "";
 
         ultimoTicketGenerado = ticketCodigo;
         ultimoContactoGenerado = contacto;
@@ -859,6 +976,14 @@
 
       box.innerHTML = coincidencias.map(s => {
         const emitida = s.estado === "emitida";
+        const rechazada = s.estado === "rechazada";
+        const porVerificar = s.estado === "pago_por_verificar";
+        const etiqueta = emitida ? "✓ FACTURA EMITIDA"
+          : rechazada ? "✕ PAGO NO RECIBIDO"
+          : porVerificar ? "⏳ VERIFICANDO TU PAGO"
+          : "⏳ EN PROCESO";
+        const colorBorde = emitida ? "border-emerald-300" : rechazada ? "border-rose-300" : "border-amber-200";
+        const colorBadge = emitida ? "bg-emerald-100 text-emerald-800" : rechazada ? "bg-rose-100 text-rose-700" : "bg-amber-100 text-amber-800";
         const ticket = s.ticketCodigo ? `#${s.ticketCodigo}` : "Ticket Web";
         const monto = Number(s.monto || 0).toFixed(2);
         const unidadTxt = s.unidadNumero && s.unidadNumero !== "S/N"
@@ -869,11 +994,11 @@
         );
 
         return `
-          <div class="bg-[#f8fafa] border ${emitida ? "border-emerald-300" : "border-amber-200"} rounded-2xl p-3.5 space-y-2">
+          <div class="bg-[#f8fafa] border ${colorBorde} rounded-2xl p-3.5 space-y-2">
             <div class="flex items-center justify-between gap-2">
               <span class="text-[11px] font-extrabold text-slate-600">${ticket} • ${s.fechaTexto || ""}</span>
-              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${emitida ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}">
-                ${emitida ? "✓ FACTURA EMITIDA" : "⏳ EN PROCESO"}
+              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${colorBadge}">
+                ${etiqueta}
               </span>
             </div>
 

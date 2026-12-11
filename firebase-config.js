@@ -16,7 +16,8 @@ import {
   query,
   orderBy,
   serverTimestamp,
-  runTransaction
+  runTransaction,
+  where
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 // Proyecto REAL (producción)
@@ -80,8 +81,10 @@ export const EMPRESA_CONFIG = {
   yapeEmpresa: "984-000-111 (Señor de Huanca Espinar S.A.C.)",
   cuentaBCP: "BCP Soles: 285-9918273-0-44 | CCI: 002-28500991827304452",
   claveGerencia: "2026",
-  retencionPorDefecto: 22,
-  limiteDeudaBloqueo: 100
+  retencionPorDefecto: 22,       // % que se queda la S.A.C. de cada viaje
+  limiteDeudaBloqueo: 100,       // tope de seguridad (S/)
+  diasMaximoDeuda: 7,            // cada retención debe pagarse dentro de estos días
+  horasAlertaVerificacion: 48    // alerta a gerencia por pagos a la S.A.C. sin verificar
 };
 
 export const isFirebaseConfigured = !firebaseConfig.apiKey.includes("PEGA_AQUI");
@@ -107,8 +110,130 @@ export {
   query,
   orderBy,
   serverTimestamp,
-  runTransaction
+  runTransaction,
+  where
 };
+
+// ============================================================================
+// SALDO ÚNICO DEL CHOFER + HISTORIAL DE MOVIMIENTOS
+// unidad.deuda = saldo neto: positivo = el chofer debe a la S.A.C.;
+//                            negativo = la S.A.C. le debe al chofer (saldo a favor)
+// unidad.cargosAbiertos = [{monto, fecha}] partes de la deuda aún sin pagar, de la más
+//                         antigua a la más nueva (para la regla de los 7 días)
+// ============================================================================
+export const r2 = n => Math.round(Number(n || 0) * 100) / 100;
+export const DIA_MS = 86400000;
+
+export function tsMs(val) {
+  if (!val) return 0;
+  if (typeof val === "number") return val;
+  if (typeof val.toMillis === "function") return val.toMillis();
+  if (val.seconds) return val.seconds * 1000;
+  return 0;
+}
+
+// Aplica un movimiento al saldo. delta > 0 aumenta lo que debe el chofer; delta < 0 lo reduce.
+// Los pagos y créditos cancelan primero la deuda más antigua.
+export function aplicarDelta(u, delta, fechaMs = Date.now()) {
+  let deuda = r2(u.deuda);
+  let cargos = Array.isArray(u.cargosAbiertos)
+    ? u.cargosAbiertos.map(c => ({ monto: r2(c.monto), fecha: c.fecha }))
+    : (deuda > 0 ? [{ monto: deuda, fecha: fechaMs }] : []);
+  delta = r2(delta);
+
+  if (delta > 0) {
+    const favor = deuda < 0 ? -deuda : 0;
+    const nuevo = r2(delta - Math.min(favor, delta)); // primero se descuenta del saldo a favor
+    if (nuevo > 0) cargos.push({ monto: nuevo, fecha: fechaMs });
+  } else if (delta < 0) {
+    let resto = -delta;
+    while (resto > 0.004 && cargos.length) {
+      if (cargos[0].monto <= resto + 0.004) {
+        resto = r2(resto - cargos[0].monto);
+        cargos.shift();
+      } else {
+        cargos[0].monto = r2(cargos[0].monto - resto);
+        resto = 0;
+      }
+    }
+  }
+  deuda = r2(deuda + delta);
+  if (deuda <= 0) cargos = [];
+  return { deuda, cargosAbiertos: cargos };
+}
+
+// Regla única de bloqueo: deuda > tope, o alguna parte de la deuda con más de N días sin pagar
+export function estadoBloqueo(u, ahora = Date.now()) {
+  const deuda = r2(u?.deuda);
+  const cargos = Array.isArray(u?.cargosAbiertos) ? u.cargosAbiertos : [];
+  const masAntiguo = deuda > 0 && cargos.length ? cargos[0].fecha : null;
+  const diasDeuda = masAntiguo ? (ahora - masAntiguo) / DIA_MS : 0;
+  const venceEnDias = masAntiguo ? EMPRESA_CONFIG.diasMaximoDeuda - diasDeuda : null;
+
+  if (deuda > EMPRESA_CONFIG.limiteDeudaBloqueo) {
+    return { bloqueado: true, motivo: "tope", deuda, diasDeuda, venceEnDias,
+      texto: `Deuda mayor a S/ ${EMPRESA_CONFIG.limiteDeudaBloqueo.toFixed(2)}.` };
+  }
+  if (masAntiguo && diasDeuda > EMPRESA_CONFIG.diasMaximoDeuda) {
+    return { bloqueado: true, motivo: "antiguedad", deuda, diasDeuda, venceEnDias,
+      texto: `Tienes deuda con más de ${EMPRESA_CONFIG.diasMaximoDeuda} días sin pagar.` };
+  }
+  return { bloqueado: false, motivo: null, deuda, diasDeuda, venceEnDias, texto: "" };
+}
+
+export function estaBloqueada(u) {
+  return estadoBloqueo(u).bloqueado;
+}
+
+// Texto del saldo para mostrar: "Debe S/ 20.00" o "A favor S/ 15.00"
+export function textoSaldo(deuda) {
+  const d = r2(deuda);
+  if (d > 0) return { etiqueta: "Debe", monto: d, aFavor: false };
+  if (d < 0) return { etiqueta: "A favor", monto: -d, aFavor: true };
+  return { etiqueta: "Al día", monto: 0, aFavor: false };
+}
+
+// Dentro de una transacción: escribe el nuevo saldo de la unidad y su movimiento en el historial.
+// IMPORTANTE: llamar después de todas las lecturas (tx.get) de la transacción.
+export function escribirMovimientoTx(tx, unidadId, unidadData, mov) {
+  const ahora = Date.now();
+  const nuevo = aplicarDelta(unidadData, mov.delta, ahora);
+  tx.update(doc(db, "unidades", unidadId), nuevo);
+  tx.set(doc(collection(db, "movimientos")), {
+    unidadId,
+    unidadNumero: unidadData.numero || "",
+    chofer: unidadData.chofer || "",
+    tipo: mov.tipo,                  // retencion | credito_viaje | abono | pago_chofer
+    delta: r2(mov.delta),
+    descripcion: mov.descripcion || "",
+    ref: mov.ref || "",
+    medio: mov.medio || "",
+    operacion: mov.operacion || "",
+    nota: mov.nota || "",
+    registradoPor: mov.registradoPor || "gerencia",
+    saldoAnterior: r2(unidadData.deuda),
+    saldoResultante: nuevo.deuda,
+    fechaMs: ahora,
+    fechaTexto: new Date(ahora).toLocaleString("es-PE"),
+    createdAt: serverTimestamp()
+  });
+  return nuevo;
+}
+
+// Números de operación (Yape/transferencia): se reservan para que no se usen dos veces
+export function normalizarOperacion(op) {
+  return String(op || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+}
+export function refOperacion(op) {
+  return doc(db, "operaciones", normalizarOperacion(op));
+}
+
+// Mensaje de WhatsApp listo para abrir (la persona solo pulsa "Enviar")
+export function linkWhatsapp(numero, texto) {
+  const tel = String(numero || "").replace(/\D/g, "");
+  const n = tel.length === 9 ? "51" + tel : tel;
+  return `https://wa.me/${n}?text=${encodeURIComponent(texto)}`;
+}
 
 // Código de ticket corto y difícil de repetir: SH-7K3P9Q
 export function generarTicket(prefijo) {
@@ -131,11 +256,6 @@ export async function cargarFlota() {
   } catch (e) {
     return [...FLOTA_INICIAL];
   }
-}
-
-// Regla única de bloqueo usada en todos los portales
-export function estaBloqueada(u) {
-  return Number(u?.deuda || 0) > EMPRESA_CONFIG.limiteDeudaBloqueo || u?.activo === false;
 }
 
 // Flota inicial de 20 unidades
@@ -167,8 +287,13 @@ export async function asegurarFlotaInicial() {
   const u01Ref = doc(db, "unidades", "U01");
   const snap = await getDoc(u01Ref);
   if (!snap.exists()) {
+    const ahora = Date.now();
     for (const u of FLOTA_INICIAL) {
-      await setDoc(doc(db, "unidades", u.id), u);
+      const { activo, ...datos } = u;
+      await setDoc(doc(db, "unidades", u.id), {
+        ...datos,
+        cargosAbiertos: u.deuda > 0 ? [{ monto: u.deuda, fecha: ahora }] : []
+      });
     }
   }
 }

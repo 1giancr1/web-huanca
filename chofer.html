@@ -142,8 +142,9 @@
 
             <div class="grid grid-cols-2 gap-3">
               <div>
-                <span class="text-[11px] text-slate-500 block">Saldo pendiente a pagar</span>
+                <span id="lblDeudaTitulo" class="text-[11px] text-slate-500 block">Saldo pendiente a pagar</span>
                 <span id="lblDeuda" class="text-2xl font-extrabold text-[#082022]">S/ 0.00</span>
+                <span id="lblPlazoDeuda" class="hidden text-[10px] font-bold block"></span>
               </div>
               <div class="text-right">
                 <span class="text-[11px] text-slate-500 block">Margen antes de bloqueo</span>
@@ -177,7 +178,7 @@
 
             <!-- Botón para ver datos de abono a la S.A.C. -->
             <button id="btnToggleAbono" type="button" class="w-full py-2.5 px-3 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-xs font-bold text-[#082022] transition shadow-xs">
-              Ver cuentas para abonar mi deuda
+              Pagar / reportar abono de mi deuda
             </button>
 
             <div id="boxDatosAbono" class="hidden bg-white border border-[#082022]/20 rounded-xl p-3.5 text-[11px] space-y-2.5 shadow-xs">
@@ -189,16 +190,37 @@
                 <span class="text-slate-500 block">Cuenta Bancaria S.A.C.:</span>
                 <span id="txtCuentaEmpresa" class="font-semibold text-slate-700">Cargando...</span>
               </div>
-              <a id="btnEnviarVoucherWa" href="#" target="_blank" class="block w-full text-center py-2.5 rounded-xl bg-[#082022] hover:bg-[#0e3336] text-white font-bold text-xs transition">
-                Enviar comprobante de abono por WhatsApp
-              </a>
+
+              <!-- Reportar abono: queda pendiente hasta que gerencia lo apruebe -->
+              <div class="pt-2.5 border-t border-slate-200 space-y-2">
+                <span class="block text-[11px] font-extrabold uppercase text-[#082022]">Reportar un abono que ya hiciste</span>
+                <div class="grid grid-cols-2 gap-2">
+                  <input id="abonoMonto" type="number" step="0.01" min="0.01" placeholder="Monto S/" class="rounded-lg bg-[#f8fafa] border border-slate-300 px-2.5 py-2 text-xs font-bold text-[#082022]" />
+                  <select id="abonoMedio" class="rounded-lg bg-[#f8fafa] border border-slate-300 px-2 py-2 text-xs font-semibold text-[#082022]">
+                    <option value="Yape">Yape</option>
+                    <option value="Transferencia">Transferencia</option>
+                    <option value="Efectivo">Efectivo en oficina</option>
+                  </select>
+                </div>
+                <input id="abonoOperacion" type="text" placeholder="N° de operación (Yape / transferencia)" class="w-full rounded-lg bg-[#f8fafa] border border-slate-300 px-2.5 py-2 text-xs font-semibold text-[#082022]" />
+                <p id="abonoError" class="hidden text-[11px] font-bold text-rose-600 bg-rose-50 border border-rose-200 rounded-lg px-2.5 py-1.5"></p>
+                <p id="abonoOk" class="hidden text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-2.5 py-1.5"></p>
+                <button id="btnReportarAbono" type="button" class="w-full py-2.5 rounded-xl bg-[#082022] hover:bg-[#0e3336] text-white font-bold text-xs transition">
+                  Reportar abono a Gerencia
+                </button>
+                <a id="btnEnviarVoucherWa" href="#" target="_blank" class="block w-full text-center py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-[#082022] font-bold text-[11px] transition">
+                  Enviar captura del abono por WhatsApp
+                </a>
+                <div id="listaMisAbonos" class="space-y-1.5"></div>
+              </div>
             </div>
           </div>
 
           <!-- Alerta de bloqueo si deuda > 100 -->
           <div id="alertaBloqueo" class="hidden bg-rose-50 border border-rose-300 rounded-2xl p-3.5 text-xs text-rose-800 space-y-1">
             <div class="font-extrabold text-rose-700">UNIDAD BLOQUEADA POR SALDO PENDIENTE</div>
-            <p>Superaste el límite de S/ 100.00 en retenciones acumuladas. Regulariza tu abono por Yape o transferencia con Gerencia para volver a habilitar tu unidad.</p>
+            <p id="txtAlertaBloqueo">Regulariza tu abono por Yape o transferencia con Gerencia para volver a habilitar tu unidad.</p>
+            <p>Mientras estés bloqueado no puedes registrar facturas, y tus pasajeros solo podrán pedir factura pagando a la cuenta de la empresa (su pago se descuenta de tu deuda).</p>
           </div>
         </div>
 
@@ -238,6 +260,17 @@
           <!-- Lista de solicitudes de la unidad -->
           <div id="misViajesLista" class="space-y-2.5 text-xs text-slate-500 max-h-96 overflow-y-auto pr-0.5">
             <p class="text-center py-4">Aún no hay solicitudes de factura registradas en esta unidad.</p>
+          </div>
+        </div>
+
+        <!-- 3. ESTADO DE CUENTA (HISTORIAL DE MOVIMIENTOS) -->
+        <div class="bg-white border border-slate-200/90 rounded-3xl p-5 space-y-3 shadow-sm">
+          <div>
+            <h3 class="text-sm font-extrabold text-[#082022]">Mi estado de cuenta</h3>
+            <p class="text-[11px] text-slate-500">Retenciones, créditos por viajes pagados a la empresa, abonos y pagos</p>
+          </div>
+          <div id="listaMovimientosChofer" class="space-y-2 text-xs text-slate-500 max-h-80 overflow-y-auto pr-0.5">
+            <p class="text-center py-3">Sin movimientos todavía.</p>
           </div>
         </div>
       </div>
@@ -543,6 +576,11 @@
             <span id="lblEstadoModalidad" class="text-slate-600 font-medium">Estado:</span>
             <span id="txtModalidadConfirmada" class="font-bold text-amber-800">⚠️ Falta elegir modalidad de pago</span>
           </div>
+          <div id="choferOperacionBox" class="hidden mt-2 space-y-1">
+            <label class="block text-[11px] font-bold uppercase text-slate-600">N° de operación del pago a la S.A.C. <span class="text-rose-600">*</span></label>
+            <input id="choferOperacionInput" type="text" placeholder="Número de operación Yape / transferencia" class="w-full rounded-xl bg-[#f8fafa] border border-slate-300 px-3 py-2.5 text-xs font-semibold text-[#082022]" />
+            <p class="text-[10px] text-slate-500">La factura se emite cuando Gerencia confirme que el dinero llegó. Entonces se acredita tu 78 %.</p>
+          </div>
         </div>
 
         <p id="choferFacturaError" class="hidden text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2"></p>
@@ -578,8 +616,9 @@
 
   <script type="module">
     import {
-      db, doc, onSnapshot, addDoc, collection, serverTimestamp,
-      isFirebaseConfigured, EMPRESA_CONFIG, cargarFlota, estaBloqueada, generarTicket
+      db, doc, onSnapshot, addDoc, collection, serverTimestamp, query, where, runTransaction,
+      isFirebaseConfigured, EMPRESA_CONFIG, cargarFlota, estadoBloqueo, generarTicket,
+      textoSaldo, refOperacion, normalizarOperacion, r2, tsMs
     } from "./firebase-config.js";
 
     // La flota se lee de Firestore (si gerencia agrega o cambia un chofer, aparece aquí)
@@ -607,6 +646,10 @@
     let unsubUnidad = null;
     let unsubViajes = null;
     let unsubGastos = null;
+    let unsubAbonos = null;
+    let unsubMovs = null;
+    let misAbonos = [];
+    let misMovimientos = [];
     let ultimoRucGastoConsultado = "";
     let ultimoRucChoferConsultado = "";
     let fotoFacturaBase64 = "";
@@ -726,6 +769,9 @@
       const lblEstado = document.getElementById("lblEstadoModalidad");
       const badgeEl = document.getElementById("badgeModalidadConfirmada");
 
+      // El pago a la cuenta S.A.C. exige número de operación
+      document.getElementById("choferOperacionBox").classList.toggle("hidden", metodoPagoSeleccionado !== "empresa");
+
       if (!metodoPagoSeleccionado || !subModalidadSeleccionada) {
         btnModCuentaConductor.className = "p-2.5 rounded-xl border border-slate-300 bg-[#f8fafa] text-center transition hover:border-amber-500 hover:bg-amber-50/50 active:scale-[0.99]";
         btnModCuentaSac.className = "p-2.5 rounded-xl border border-slate-300 bg-[#f8fafa] text-center transition hover:border-[#082022] hover:bg-emerald-50/50 active:scale-[0.99]";
@@ -838,7 +884,7 @@
     });
 
     document.getElementById("btnAbrirModalNuevaFactura").addEventListener("click", () => {
-      if (!unidadActiva) return;
+      if (!unidadActiva || estadoBloqueo(unidadActiva).bloqueado) return;
       document.getElementById("modalFacUnidadTag").textContent = `UNIDAD #${unidadActiva.numero} • ${unidadActiva.placa}`;
       document.getElementById("formNuevaFacturaBody").classList.remove("hidden");
       document.getElementById("exitoNuevaFacturaBody").classList.add("hidden");
@@ -906,6 +952,11 @@
       if (!unidadActiva) return;
       const errEl = document.getElementById("choferFacturaError");
       errEl.classList.add("hidden");
+      if (estadoBloqueo(unidadActiva).bloqueado) {
+        errEl.textContent = "Tu unidad está bloqueada: no puedes registrar facturas hasta regularizar tu deuda.";
+        errEl.classList.remove("hidden");
+        return;
+      }
 
       let ruc = "", razonSocial = "";
       if (choferEmpresaSelect.value === "OTRO") {
@@ -957,6 +1008,13 @@
         return;
       }
 
+      const operacion = document.getElementById("choferOperacionInput").value.trim();
+      if (metodoPagoSeleccionado === "empresa" && !normalizarOperacion(operacion)) {
+        errEl.textContent = "Ingresa el número de operación del pago a la cuenta S.A.C.";
+        errEl.classList.remove("hidden");
+        return;
+      }
+
       const concepto = document.getElementById("choferConceptoSelect").value;
       const metodoPago = metodoPagoSeleccionado;
       const subModalidadPago = subModalidadSeleccionada;
@@ -984,14 +1042,26 @@
         unidadNumero: unidadActiva.numero,
         placa: unidadActiva.placa,
         chofer: unidadActiva.chofer,
+        operacion: metodoPago === "empresa" ? operacion : "",
         registradoPor: "conductor",
-        estado: "pendiente",
+        // Pago a la S.A.C.: queda por verificar; la factura se emite cuando llegue el dinero
+        estado: metodoPago === "empresa" ? "pago_por_verificar" : "pendiente",
         fechaTexto: new Date().toLocaleString("es-PE"),
         createdAt: isFirebaseConfigured ? serverTimestamp() : Date.now()
       };
 
       try {
-        if (isFirebaseConfigured && db) {
+        if (isFirebaseConfigured && db && metodoPago === "empresa") {
+          // Reserva el número de operación para que no se use dos veces
+          await runTransaction(db, async (tx) => {
+            const opSnap = await tx.get(refOperacion(operacion));
+            if (opSnap.exists()) throw new Error(`el número de operación ${operacion} ya fue registrado antes.`);
+            const solRef = doc(collection(db, "solicitudes"));
+            tx.set(refOperacion(operacion), { tipo: "factura", solicitudId: solRef.id, ticket: ticketCodigo, monto, fechaMs: Date.now() });
+            tx.set(solRef, registro);
+          });
+          document.getElementById("choferOperacionInput").value = "";
+        } else if (isFirebaseConfigured && db) {
           await addDoc(collection(db, "solicitudes"), registro);
         } else {
           const prev = JSON.parse(localStorage.getItem("sh_solicitudes") || "[]");
@@ -1007,6 +1077,7 @@
           <div><b>Monto:</b> S/ ${monto.toFixed(2)} — <b>${modalidadTexto}</b></div>
           <div><b>Ruta:</b> ${ruta}</div>
           <div><b>Destino Constancia/PDF:</b> ${contacto}</div>
+          ${metodoPago === "empresa" ? `<div class="text-violet-800 font-semibold">Pago por verificar (operación ${operacion}). La factura se emite cuando Gerencia confirme el dinero; ahí se acredita tu ${100 - EMPRESA_CONFIG.retencionPorDefecto} %.</div>` : ""}
         `;
 
         choferCustomRuc.value = "";
@@ -1156,11 +1227,32 @@
 
     function renderUnidad(u) {
       unidadActiva = u;
-      const deuda = Number(u.deuda || 0);
+      const deuda = r2(u.deuda);
       const limite = Number(EMPRESA_CONFIG.limiteDeudaBloqueo || 100);
-      const margen = Math.max(0, limite - deuda);
-      const pct = Math.min(100, Math.round((deuda / limite) * 100));
-      const bloqueado = estaBloqueada(u);
+      const margen = Math.max(0, limite - Math.max(0, deuda));
+      const pct = Math.max(0, Math.min(100, Math.round((deuda / limite) * 100)));
+      const eb = estadoBloqueo(u);
+      const bloqueado = eb.bloqueado;
+      const ts = textoSaldo(deuda);
+
+      // Botón "Registrar factura": deshabilitado mientras esté bloqueado
+      const btnNueva = document.getElementById("btnAbrirModalNuevaFactura");
+      btnNueva.disabled = bloqueado;
+      btnNueva.classList.toggle("opacity-50", bloqueado);
+      btnNueva.classList.toggle("cursor-not-allowed", bloqueado);
+
+      // Plazo de 7 días de la deuda más antigua
+      const lblPlazo = document.getElementById("lblPlazoDeuda");
+      if (deuda > 0 && eb.venceEnDias != null) {
+        lblPlazo.textContent = eb.venceEnDias < 0
+          ? `Vencida hace ${Math.floor(-eb.venceEnDias)} día(s)`
+          : `Paga antes de ${Math.ceil(eb.venceEnDias)} día(s) para no bloquearte`;
+        lblPlazo.className = `text-[10px] font-bold block ${eb.venceEnDias < 2 ? "text-rose-600" : "text-amber-700"}`;
+      } else {
+        lblPlazo.className = "hidden";
+      }
+      document.getElementById("txtAlertaBloqueo").textContent =
+        `${eb.texto} Regulariza tu abono por Yape o transferencia con Gerencia para volver a habilitar tu unidad.`;
 
       document.getElementById("lblUnidad").textContent = `UNIDAD #${u.numero}`;
       document.getElementById("lblChofer").textContent = u.chofer;
@@ -1176,7 +1268,7 @@
         cardEstado.className = "rounded-2xl p-3.5 border bg-rose-50 border-rose-200 flex items-center justify-between";
         lblEstado.textContent = "BLOQUEADO • SUSPENDIDO";
         lblEstado.className = "text-base font-extrabold text-rose-700";
-        lblEstadoDesc.textContent = "Deuda mayor a S/ 100.00. Abona a la S.A.C. para reactivar.";
+        lblEstadoDesc.textContent = `${eb.texto} Abona a la S.A.C. para reactivar.`;
         iconoEstado.className = "w-10 h-10 rounded-full bg-rose-600 text-white flex items-center justify-center text-lg font-extrabold shrink-0 shadow-sm";
         iconoEstado.textContent = "✕";
         alertaBloqueo.classList.remove("hidden");
@@ -1190,7 +1282,9 @@
         alertaBloqueo.classList.add("hidden");
       }
 
-      document.getElementById("lblDeuda").textContent = `S/ ${deuda.toFixed(2)}`;
+      document.getElementById("lblDeudaTitulo").textContent = ts.aFavor ? "Saldo a tu favor (la empresa te debe)" : "Saldo pendiente a pagar";
+      document.getElementById("lblDeuda").textContent = `S/ ${ts.monto.toFixed(2)}`;
+      document.getElementById("lblDeuda").className = `text-2xl font-extrabold ${ts.aFavor ? "text-emerald-700" : "text-[#082022]"}`;
       document.getElementById("lblMargen").textContent = `S/ ${margen.toFixed(2)}`;
       document.getElementById("lblPorcentajeTope").textContent = `${pct}% del tope`;
 
@@ -1200,7 +1294,7 @@
 
       if (bloqueado) {
         barra.className = "h-full bg-rose-600 transition-all duration-300";
-        badgeNivel.textContent = "TOPE SUPERADO";
+        badgeNivel.textContent = eb.motivo === "tope" ? "TOPE SUPERADO" : "DEUDA VENCIDA";
         badgeNivel.className = "text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800";
       } else if (deuda >= limite * 0.7) {
         barra.className = "h-full bg-amber-500 transition-all duration-300";
@@ -1212,11 +1306,11 @@
         badgeNivel.className = "text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800";
       } else {
         barra.className = "h-full bg-emerald-600 transition-all duration-300";
-        badgeNivel.textContent = "SIN DEUDA (S/ 0)";
+        badgeNivel.textContent = ts.aFavor ? "SALDO A FAVOR" : "SIN DEUDA (S/ 0)";
         badgeNivel.className = "text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800";
       }
 
-      const waMsg = encodeURIComponent(`Hola Gerencia Señor de Huanca Espinar, soy ${u.chofer} de la Unidad #${u.numero} (${u.placa}). Adjunto comprobante de abono de mi deuda actual (S/ ${deuda.toFixed(2)}).`);
+      const waMsg = encodeURIComponent(`Hola Gerencia Señor de Huanca Espinar, soy ${u.chofer} de la Unidad #${u.numero} (${u.placa}). Adjunto comprobante de abono de mi deuda actual (S/ ${Math.max(0, deuda).toFixed(2)}).`);
       document.getElementById("btnEnviarVoucherWa").href = `https://wa.me/${EMPRESA_CONFIG.whatsappCentral}?text=${waMsg}`;
     }
 
@@ -1234,9 +1328,9 @@
       const propios = todasSolicitudes.filter(v => v.unidadId === unidadActiva.id || v.unidadNumero === unidadActiva.numero);
 
       const total = propios.length;
-      const pendientes = propios.filter(v => v.estado !== "emitida").length;
+      const pendientes = propios.filter(v => v.estado !== "emitida" && v.estado !== "rechazada").length;
       const emitidas = propios.filter(v => v.estado === "emitida").length;
-      const sumaTotal = propios.reduce((acc, v) => acc + Number(v.monto || 0), 0);
+      const sumaTotal = propios.filter(v => v.estado === "emitida").reduce((acc, v) => acc + Number(v.monto || 0), 0);
 
       document.getElementById("badgeTotalSol").textContent = total;
       document.getElementById("statSolTotal").textContent = total;
@@ -1245,7 +1339,7 @@
       document.getElementById("lblTotalFacturadoUnidad").textContent = `S/ ${sumaTotal.toFixed(2)}`;
 
       const filtrados = propios.filter(v => {
-        if (filtroActual === "pendiente") return v.estado !== "emitida";
+        if (filtroActual === "pendiente") return v.estado !== "emitida" && v.estado !== "rechazada";
         if (filtroActual === "emitida") return v.estado === "emitida";
         return true;
       });
@@ -1274,7 +1368,18 @@
         } else if (esConstancia) {
           badgeHtml = `<span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-sky-100 text-sky-800">📩 CONSTANCIA ENVIADA POR SAC</span>`;
           borderClass = "border-sky-200";
+        } else if (v.estado === "pago_por_verificar") {
+          badgeHtml = `<span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-violet-100 text-violet-800">⏳ PAGO A S.A.C. POR VERIFICAR</span>`;
+          borderClass = "border-violet-200";
+        } else if (v.estado === "rechazada") {
+          badgeHtml = `<span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-100 text-rose-700">✕ RECHAZADA • PAGO NO RECIBIDO</span>`;
+          borderClass = "border-rose-200";
         }
+        const pctChofer = 100 - (esEmitida && v.pctRetencion ? Number(v.pctRetencion) : Number(EMPRESA_CONFIG.retencionPorDefecto || 22));
+        const credito = esEmitida && v.creditoChofer != null ? Number(v.creditoChofer) : r2(monto * pctChofer / 100);
+        let textoPagoEmpresa = `Pagado a Cuenta S.A.C. • Tu ${pctChofer}% (S/ ${credito.toFixed(2)}) se acredita cuando Gerencia confirme el pago`;
+        if (esEmitida) textoPagoEmpresa = `Pagado a Cuenta S.A.C. • Tu ${pctChofer}%: S/ ${credito.toFixed(2)} acreditado a tu saldo`;
+        if (v.estado === "rechazada") textoPagoEmpresa = `El pago no llegó a la cuenta S.A.C. • Sin factura y sin crédito`;
 
         return `
           <div class="bg-[#f8fafa] border ${borderClass} rounded-2xl p-3 space-y-2">
@@ -1299,7 +1404,7 @@
               <div class="pt-0.5 ${pagoChofer ? 'text-amber-800' : 'text-emerald-800'} font-semibold">
                 ${pagoChofer
                   ? `Cobrado por ti • Retención SAC (${pctRet}%): S/ ${retencion.toFixed(2)} ${esEmitida ? '(Sumado a deuda)' : '(Se suma al emitir)'}`
-                  : 'Pagado directo a Cuenta S.A.C. • Sin retención a tu deuda'}
+                  : textoPagoEmpresa}
               </div>
             </div>
           </div>
@@ -1382,6 +1487,22 @@
           todosGastos = arr;
           renderMisGastos();
         });
+
+        if (unsubAbonos) unsubAbonos();
+        unsubAbonos = onSnapshot(query(collection(db, "abonos"), where("unidadId", "==", uId)), (snap) => {
+          misAbonos = [];
+          snap.forEach(d => misAbonos.push({ id: d.id, ...d.data() }));
+          misAbonos.sort((a, b) => tsMs(b.createdAt) - tsMs(a.createdAt));
+          renderMisAbonos();
+        });
+
+        if (unsubMovs) unsubMovs();
+        unsubMovs = onSnapshot(query(collection(db, "movimientos"), where("unidadId", "==", uId)), (snap) => {
+          misMovimientos = [];
+          snap.forEach(d => misMovimientos.push({ id: d.id, ...d.data() }));
+          misMovimientos.sort((a, b) => (b.fechaMs || 0) - (a.fechaMs || 0));
+          renderMovimientosChofer();
+        });
       } else {
         todasSolicitudes = JSON.parse(localStorage.getItem("sh_solicitudes") || "[]");
         todosGastos = JSON.parse(localStorage.getItem("sh_gastos") || "[]");
@@ -1395,10 +1516,109 @@
       if (unsubUnidad) unsubUnidad();
       if (unsubViajes) unsubViajes();
       if (unsubGastos) unsubGastos();
+      if (unsubAbonos) unsubAbonos();
+      if (unsubMovs) unsubMovs();
+      unidadActiva = null;
       document.getElementById("panelChofer").classList.add("hidden");
       document.getElementById("loginBox").classList.remove("hidden");
       document.getElementById("inputDni").value = "";
     });
+
+    // =========================================================================
+    // ABONOS REPORTADOS POR EL CHOFER Y ESTADO DE CUENTA
+    // =========================================================================
+    function renderMisAbonos() {
+      const cont = document.getElementById("listaMisAbonos");
+      if (!misAbonos.length) { cont.innerHTML = ""; return; }
+      const estilos = {
+        pendiente: ["⏳ Pendiente de aprobación", "bg-amber-50 border-amber-200 text-amber-800"],
+        aprobado: ["✓ Aprobado y descontado", "bg-emerald-50 border-emerald-200 text-emerald-800"],
+        rechazado: ["✕ Rechazado", "bg-rose-50 border-rose-200 text-rose-700"]
+      };
+      cont.innerHTML = misAbonos.slice(0, 8).map(a => {
+        const [txt, cls] = estilos[a.estado] || estilos.pendiente;
+        return `<div class="border rounded-lg px-2.5 py-1.5 ${cls}">
+          <div class="flex justify-between font-bold"><span>S/ ${Number(a.monto).toFixed(2)} • ${a.medio}</span><span>${txt}</span></div>
+          <div class="text-[10px] opacity-80">Op. ${a.operacion || "-"} • ${a.fechaTexto || ""}${a.estado === "rechazado" && a.motivo ? " • Motivo: " + a.motivo : ""}</div>
+        </div>`;
+      }).join("");
+    }
+
+    const TIPO_MOV = {
+      retencion: "Retención por viaje que cobraste",
+      credito_viaje: "Tu parte de un viaje pagado a la S.A.C.",
+      abono: "Abono a tu deuda",
+      pago_chofer: "Pago de la empresa a ti"
+    };
+    function renderMovimientosChofer() {
+      const cont = document.getElementById("listaMovimientosChofer");
+      if (!misMovimientos.length) {
+        cont.innerHTML = `<p class="text-center py-3">Sin movimientos todavía.</p>`;
+        return;
+      }
+      cont.innerHTML = misMovimientos.slice(0, 30).map(m => `
+        <div class="bg-[#f8fafa] border border-slate-200 rounded-xl p-2.5 flex justify-between gap-2">
+          <div>
+            <div class="font-extrabold text-[#082022]">${TIPO_MOV[m.tipo] || m.tipo}</div>
+            <div class="text-[10px] text-slate-500">${m.descripcion || ""}</div>
+            <div class="text-[10px] text-slate-400">${m.fechaTexto || ""}</div>
+          </div>
+          <div class="text-right shrink-0">
+            <div class="font-extrabold ${m.delta > 0 ? "text-rose-600" : "text-emerald-700"}">${m.delta > 0 ? "+" : "−"} S/ ${Math.abs(m.delta).toFixed(2)}</div>
+            <div class="text-[10px] text-slate-500">Saldo: S/ ${Number(m.saldoResultante).toFixed(2)}</div>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    document.getElementById("btnReportarAbono").addEventListener("click", async () => {
+      if (!unidadActiva) return;
+      const err = document.getElementById("abonoError");
+      const ok = document.getElementById("abonoOk");
+      err.classList.add("hidden");
+      ok.classList.add("hidden");
+      const mostrarError = (t) => { err.textContent = t; err.classList.remove("hidden"); };
+
+      const monto = r2(parseFloat(document.getElementById("abonoMonto").value));
+      const medio = document.getElementById("abonoMedio").value;
+      const operacion = document.getElementById("abonoOperacion").value.trim();
+      if (!(monto > 0)) return mostrarError("Ingresa el monto que abonaste.");
+      if (medio !== "Efectivo" && !normalizarOperacion(operacion)) return mostrarError("Ingresa el número de operación del Yape o transferencia.");
+      if (!isFirebaseConfigured || !db) return mostrarError("Se necesita conexión para reportar el abono.");
+
+      const btn = document.getElementById("btnReportarAbono");
+      btn.disabled = true;
+      try {
+        await runTransaction(db, async (tx) => {
+          const reservar = normalizarOperacion(operacion);
+          let opSnap = null;
+          if (reservar) opSnap = await tx.get(refOperacion(operacion));
+          if (opSnap && opSnap.exists()) throw new Error(`el número de operación ${operacion} ya fue registrado antes.`);
+          const abRef = doc(collection(db, "abonos"));
+          if (reservar) tx.set(refOperacion(operacion), { tipo: "abono_chofer", abonoId: abRef.id, unidadId: unidadActiva.id, monto, fechaMs: Date.now() });
+          tx.set(abRef, {
+            unidadId: unidadActiva.id,
+            unidadNumero: unidadActiva.numero,
+            chofer: unidadActiva.chofer,
+            monto, medio, operacion,
+            estado: "pendiente",
+            fechaTexto: new Date().toLocaleString("es-PE"),
+            createdAt: serverTimestamp()
+          });
+        });
+        document.getElementById("abonoMonto").value = "";
+        document.getElementById("abonoOperacion").value = "";
+        ok.textContent = "✓ Abono reportado. Gerencia lo revisará y, al aprobarlo, se descontará de tu deuda.";
+        ok.classList.remove("hidden");
+      } catch (e) {
+        mostrarError("No se pudo reportar: " + e.message);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    // La regla de los 7 días depende del reloj: se revisa cada minuto
+    setInterval(() => { if (unidadActiva) renderUnidad(unidadActiva); }, 60000);
 
     function obtenerCola() {
       return JSON.parse(localStorage.getItem("sh_cola_offline") || "[]");

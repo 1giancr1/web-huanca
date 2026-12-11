@@ -159,9 +159,12 @@
             <button type="button" data-sol-filtro="todas" class="gerFiltroSolBtn px-3 py-1.5 rounded-xl bg-[#082022] text-white transition">Todas</button>
             <button type="button" data-sol-filtro="pendiente" class="gerFiltroSolBtn px-3 py-1.5 rounded-xl bg-[#f4f7f7] text-slate-600 hover:bg-slate-200/70 transition">Sin Constancia</button>
             <button type="button" data-sol-filtro="constancia_enviada" class="gerFiltroSolBtn px-3 py-1.5 rounded-xl bg-[#f4f7f7] text-slate-600 hover:bg-slate-200/70 transition">Constancia Enviada</button>
+            <button type="button" data-sol-filtro="pago_por_verificar" class="gerFiltroSolBtn px-3 py-1.5 rounded-xl bg-[#f4f7f7] text-slate-600 hover:bg-slate-200/70 transition">Pago por Verificar</button>
             <button type="button" data-sol-filtro="emitida" class="gerFiltroSolBtn px-3 py-1.5 rounded-xl bg-[#f4f7f7] text-slate-600 hover:bg-slate-200/70 transition">Emitidas</button>
+            <button type="button" data-sol-filtro="rechazada" class="gerFiltroSolBtn px-3 py-1.5 rounded-xl bg-[#f4f7f7] text-slate-600 hover:bg-slate-200/70 transition">Rechazadas</button>
           </div>
         </div>
+        <div id="alertaVerificacion" class="hidden bg-rose-50 border border-rose-300 rounded-2xl px-4 py-3 text-xs text-rose-800 font-semibold"></div>
         <div id="listaSolicitudes" class="space-y-3">
           <p class="text-xs text-slate-500">Esperando solicitudes desde los códigos QR o conductores...</p>
         </div>
@@ -174,8 +177,19 @@
     <div id="tabFlota" class="tabPanel hidden bg-white border border-slate-200/90 rounded-3xl p-5 shadow-sm">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
         <div>
-          <h2 class="text-sm font-extrabold text-[#082022] uppercase tracking-wide">Control de Flota (20 Unidades) y Bloqueo Automático (&gt; S/ 100)</h2>
-          <p class="text-xs text-slate-500">Registra los abonos recibidos de los conductores para mantener sus unidades habilitadas.</p>
+          <h2 class="text-sm font-extrabold text-[#082022] uppercase tracking-wide">Control de Flota y Saldos de Choferes</h2>
+          <p class="text-xs text-slate-500">Bloqueo automático: deuda mayor a S/ 100 o deuda con más de 7 días sin pagar. Saldo negativo = la empresa le debe al chofer.</p>
+        </div>
+      </div>
+
+      <!-- Abonos reportados por los choferes, pendientes de aprobación -->
+      <div class="bg-sky-50/70 border border-sky-200 rounded-2xl p-4 mb-4 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <h3 class="text-xs font-extrabold text-[#082022] uppercase tracking-wide">Abonos reportados por choferes (por aprobar)</h3>
+          <span id="badgeAbonosPend" class="text-xs font-extrabold bg-[#082022] text-[#c5b496] px-2.5 py-0.5 rounded-full">0</span>
+        </div>
+        <div id="listaAbonosPend" class="space-y-2 text-xs">
+          <p class="text-slate-500">No hay abonos pendientes.</p>
         </div>
       </div>
       <div class="overflow-x-auto">
@@ -185,7 +199,7 @@
               <th class="p-3 rounded-l-xl">Unidad</th>
               <th class="p-3">Conductor / Placa</th>
               <th class="p-3">Yape Chofer</th>
-              <th class="p-3">Deuda SAC</th>
+              <th class="p-3">Saldo</th>
               <th class="p-3">Estado</th>
               <th class="p-3 rounded-r-xl text-right">Acción</th>
             </tr>
@@ -254,8 +268,8 @@
     <div class="bg-white border border-slate-200 w-full max-w-md rounded-3xl overflow-hidden shadow-2xl">
       <div class="bg-[#082022] px-6 py-4 flex justify-between items-start">
         <div>
-          <span class="text-[10px] font-extrabold uppercase tracking-wider text-[#c5b496]">Paso 1 • Confirmación Corporativa</span>
-          <h3 class="font-extrabold text-base text-white mt-0.5">Enviar Constancia de Recepción</h3>
+          <span id="constanciaTag" class="text-[10px] font-extrabold uppercase tracking-wider text-[#c5b496]">Paso 1 • Confirmación Corporativa</span>
+          <h3 id="constanciaTitulo" class="font-extrabold text-base text-white mt-0.5">Enviar Constancia de Recepción</h3>
           <p id="constanciaSubtitulo" class="text-xs text-slate-300">Desde el WhatsApp oficial de Señor de Huanca S.A.C.</p>
         </div>
         <button onclick="document.getElementById('modalConstancia').classList.add('hidden')" type="button" class="text-slate-300 hover:text-white font-extrabold px-2">✕</button>
@@ -304,6 +318,67 @@
   </div>
 
   <!-- ====================================================================== -->
+  <!-- MODAL: REGISTRAR ABONO DEL CHOFER / PAGO DE LA EMPRESA AL CHOFER       -->
+  <!-- ====================================================================== -->
+  <div id="modalMovimiento" class="hidden fixed inset-0 bg-[#082022]/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white border border-slate-200 w-full max-w-md rounded-3xl overflow-hidden shadow-2xl">
+      <div class="bg-[#082022] px-6 py-4 flex justify-between items-start">
+        <div>
+          <span id="movTag" class="text-[10px] font-extrabold uppercase tracking-wider text-[#c5b496]">Unidad</span>
+          <h3 id="movTitulo" class="font-extrabold text-base text-white mt-0.5">Registrar abono</h3>
+          <p id="movSaldoActual" class="text-xs text-slate-300"></p>
+        </div>
+        <button id="btnCerrarMov" type="button" class="text-slate-300 hover:text-white font-extrabold px-2">✕</button>
+      </div>
+      <div class="p-6 space-y-3 text-xs">
+        <div>
+          <label class="block text-[11px] font-bold uppercase text-slate-600 mb-1">Monto (S/)</label>
+          <div class="flex gap-2">
+            <input id="movMonto" type="number" step="0.01" min="0.01" placeholder="0.00" class="flex-1 rounded-xl bg-[#f8fafa] border border-slate-300 px-3 py-2.5 text-sm font-extrabold text-[#082022]" />
+            <button id="btnMovTotal" type="button" class="px-3 rounded-xl border border-[#082022] text-[#082022] font-bold hover:bg-[#f4f7f7]">Total</button>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[11px] font-bold uppercase text-slate-600 mb-1">Medio</label>
+            <select id="movMedio" class="w-full rounded-xl bg-[#f8fafa] border border-slate-300 px-3 py-2.5 font-semibold text-[#082022]">
+              <option value="Yape">Yape</option>
+              <option value="Efectivo">Efectivo</option>
+              <option value="Transferencia">Transferencia</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold uppercase text-slate-600 mb-1">N° operación</label>
+            <input id="movOperacion" type="text" placeholder="Opcional en efectivo" class="w-full rounded-xl bg-[#f8fafa] border border-slate-300 px-3 py-2.5 font-semibold text-[#082022]" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold uppercase text-slate-600 mb-1">Nota (opcional)</label>
+          <input id="movNota" type="text" class="w-full rounded-xl bg-[#f8fafa] border border-slate-300 px-3 py-2.5 text-[#082022]" />
+        </div>
+        <p id="movError" class="hidden font-bold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2"></p>
+        <button id="btnGuardarMov" type="button" class="w-full py-3 rounded-xl bg-[#082022] hover:bg-[#0e3336] text-white font-extrabold">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================== -->
+  <!-- MODAL: HISTORIAL DE MOVIMIENTOS DE UNA UNIDAD                          -->
+  <!-- ====================================================================== -->
+  <div id="modalHistorial" class="hidden fixed inset-0 bg-[#082022]/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white border border-slate-200 w-full max-w-lg rounded-3xl overflow-hidden shadow-2xl">
+      <div class="bg-[#082022] px-6 py-4 flex justify-between items-start">
+        <div>
+          <span class="text-[10px] font-extrabold uppercase tracking-wider text-[#c5b496]">Estado de cuenta</span>
+          <h3 id="histTitulo" class="font-extrabold text-base text-white mt-0.5">Historial</h3>
+        </div>
+        <button onclick="document.getElementById('modalHistorial').classList.add('hidden')" type="button" class="text-slate-300 hover:text-white font-extrabold px-2">✕</button>
+      </div>
+      <div id="histLista" class="p-5 space-y-2 text-xs max-h-[65vh] overflow-y-auto"></div>
+    </div>
+  </div>
+
+  <!-- ====================================================================== -->
   <!-- MODAL 3: VISOR DE FOTO DE COMPROBANTE DE GRIFO/TALLER                  -->
   <!-- ====================================================================== -->
   <div id="modalFotoGasto" class="hidden fixed inset-0 bg-[#082022]/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
@@ -330,14 +405,25 @@
   <script type="module">
     import {
       db, collection, doc, updateDoc, onSnapshot, query, orderBy, runTransaction,
-      isFirebaseConfigured, EMPRESA_CONFIG, FLOTA_INICIAL, asegurarFlotaInicial, estaBloqueada
+      isFirebaseConfigured, EMPRESA_CONFIG, FLOTA_INICIAL, asegurarFlotaInicial, estaBloqueada,
+      estadoBloqueo, textoSaldo, escribirMovimientoTx, refOperacion, normalizarOperacion,
+      linkWhatsapp, tsMs, r2
     } from "./firebase-config.js";
 
     let solicitudes = [];
     let retornos = [];
     let gastos = [];
+    let abonos = [];
+    let movimientos = [];
     let unidades = [...FLOTA_INICIAL];
     let filtroSolicitudes = "todas";
+
+    // Las funciones nuevas (saldos, abonos, verificación de pagos) necesitan Firebase
+    function requiereFirebase() {
+      if (isFirebaseConfigured && db) return true;
+      alert("Esta acción requiere conexión con Firebase.");
+      return false;
+    }
 
     document.getElementById("btnEntrarGerencia").addEventListener("click", async () => {
       const clave = document.getElementById("inputClave").value.trim();
@@ -411,6 +497,23 @@
         renderGastos();
         recalcularFinanzas();
       });
+
+      onSnapshot(collection(db, "abonos"), (snap) => {
+        abonos = [];
+        snap.forEach(d => abonos.push({ id: d.id, ...d.data() }));
+        abonos.sort((a, b) => tsMs(b.createdAt) - tsMs(a.createdAt));
+        renderAbonosPendientes();
+      });
+
+      onSnapshot(collection(db, "movimientos"), (snap) => {
+        movimientos = [];
+        snap.forEach(d => movimientos.push({ id: d.id, ...d.data() }));
+        movimientos.sort((a, b) => (b.fechaMs || 0) - (a.fechaMs || 0));
+        if (historialUnidadAbierta) renderHistorial(historialUnidadAbierta);
+      });
+
+      // La regla de 7 días depende del reloj: se revisa cada minuto aunque no cambien los datos
+      setInterval(() => { renderFlota(); renderRetornos(); renderSolicitudes(); }, 60000);
     }
 
     function cargarDesdeLocalStorage() {
@@ -466,36 +569,80 @@
       }
     };
 
+    // =====================================================================
+    // SOLICITUDES DE FACTURA
+    // =====================================================================
+    const ESTADOS_SOL = {
+      pendiente: ["PENDIENTE CONSTANCIA", "bg-amber-100 text-amber-800"],
+      constancia_enviada: ["CONSTANCIA ENVIADA", "bg-sky-100 text-sky-800"],
+      pago_por_verificar: ["PAGO POR VERIFICAR", "bg-violet-100 text-violet-800"],
+      emitida: ["FACTURA EMITIDA", "bg-emerald-100 text-emerald-800"],
+      rechazada: ["RECHAZADA • PAGO NO RECIBIDO", "bg-rose-100 text-rose-700"]
+    };
+    const horasDesde = s => (Date.now() - tsMs(s.createdAt)) / 3600000;
+    const pctActual = () => parseFloat(document.getElementById("inputRetencion").value) || EMPRESA_CONFIG.retencionPorDefecto;
+    const unidadDe = id => unidades.find(u => u.id === id);
+
     function renderSolicitudes() {
       const cont = document.getElementById("listaSolicitudes");
       document.getElementById("badgeSolicitudes").textContent = solicitudes.length;
 
-      const filtradas = solicitudes.filter(s => {
-        if (filtroSolicitudes === "todas") return true;
-        const est = s.estado || "pendiente";
-        return est === filtroSolicitudes;
-      });
+      // Alerta: pagos a la cuenta S.A.C. sin verificar por más de 48 h
+      const atrasadas = solicitudes.filter(s => s.estado === "pago_por_verificar" && horasDesde(s) > EMPRESA_CONFIG.horasAlertaVerificacion);
+      const alerta = document.getElementById("alertaVerificacion");
+      if (atrasadas.length) {
+        alerta.textContent = `⚠️ ${atrasadas.length} pago(s) a la cuenta S.A.C. llevan más de ${EMPRESA_CONFIG.horasAlertaVerificacion} h sin verificar (${atrasadas.map(s => s.ticketCodigo || "s/ticket").join(", ")}). Revísalos en el banco/Yape y confírmalos o recházalos.`;
+        alerta.classList.remove("hidden");
+      } else {
+        alerta.classList.add("hidden");
+      }
 
+      const filtradas = solicitudes.filter(s => filtroSolicitudes === "todas" || (s.estado || "pendiente") === filtroSolicitudes);
       if (!filtradas.length) {
         cont.innerHTML = `<p class="text-xs text-slate-500">No hay solicitudes en esta vista.</p>`;
         return;
       }
-      const pctRet = parseFloat(document.getElementById("inputRetencion").value) || 22;
+      const pctRet = pctActual();
 
       cont.innerHTML = filtradas.map(s => {
         const monto = Number(s.monto || 0);
         const est = s.estado || "pendiente";
-        // Si ya se emitió, se muestra lo que realmente se retuvo; si no, lo que se retendría hoy
-        const pctMostrar = est === "emitida" && s.pctRetencion != null ? s.pctRetencion : pctRet;
-        const retencion = est === "emitida" && s.retencionAplicada != null
-          ? Number(s.retencionAplicada)
-          : (s.metodoPago === "conductor" ? +(monto * (pctRet / 100)).toFixed(2) : 0);
+        const pagoEmpresa = s.metodoPago === "empresa";
+        const [txtEstado, clsEstado] = ESTADOS_SOL[est] || ESTADOS_SOL.pendiente;
 
-        let badgeEstado = `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800">PENDIENTE CONSTANCIA</span>`;
-        if (est === "constancia_enviada") {
-          badgeEstado = `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-sky-100 text-sky-800">CONSTANCIA ENVIADA</span>`;
-        } else if (est === "emitida") {
-          badgeEstado = `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800">FACTURA EMITIDA</span>`;
+        let detallePago;
+        if (pagoEmpresa) {
+          const pctChofer = 100 - (est === "emitida" && s.pctRetencion ? s.pctRetencion : pctRet);
+          const credito = est === "emitida" && s.creditoChofer != null ? Number(s.creditoChofer) : r2(monto * pctChofer / 100);
+          detallePago = `<b>Pago:</b> Cuenta S.A.C. • <b>N° operación:</b> ${s.operacion || "—"} • <b>Crédito al chofer (${pctChofer}%):</b> S/ ${credito.toFixed(2)}`;
+        } else {
+          const pct = est === "emitida" && s.pctRetencion != null ? s.pctRetencion : pctRet;
+          const retencion = est === "emitida" && s.retencionAplicada != null ? Number(s.retencionAplicada) : r2(monto * pct / 100);
+          detallePago = `<b>Pago:</b> Al conductor • <b>Retención SAC (${pct}%):</b> S/ ${retencion.toFixed(2)}`;
+        }
+
+        const u = unidadDe(s.unidadId);
+        const extras = [];
+        if (est === "pago_por_verificar" && horasDesde(s) > EMPRESA_CONFIG.horasAlertaVerificacion) {
+          extras.push(`<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-600 text-white">+${EMPRESA_CONFIG.horasAlertaVerificacion} h SIN VERIFICAR</span>`);
+        }
+        if (!pagoEmpresa && est !== "emitida" && u && estaBloqueada(u)) {
+          extras.push(`<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-100 text-rose-700">UNIDAD BLOQUEADA</span>`);
+        }
+
+        let botones = "";
+        if (est === "emitida") {
+          botones = `<button onclick="window.reenviarFactura('${s.id}')" type="button" class="bg-white border border-slate-300 hover:bg-slate-100 text-[#082022] font-bold px-3.5 py-2.5 rounded-xl text-xs transition">Reenviar WhatsApp</button>`;
+        } else if (est === "rechazada") {
+          botones = `<button onclick="window.reabrirSolicitud('${s.id}')" type="button" class="bg-white border border-slate-300 hover:bg-slate-100 text-[#082022] font-bold px-3.5 py-2.5 rounded-xl text-xs transition">Reabrir</button>`;
+        } else if (pagoEmpresa) {
+          botones = `
+            <button onclick="window.confirmarPago('${s.id}')" type="button" class="bg-emerald-700 hover:bg-emerald-600 text-white font-extrabold px-3.5 py-2.5 rounded-xl text-xs shadow-xs transition">✓ Pago recibido</button>
+            <button onclick="window.rechazarPago('${s.id}')" type="button" class="bg-rose-600 hover:bg-rose-500 text-white font-bold px-3.5 py-2.5 rounded-xl text-xs shadow-xs transition">✕ Rechazar</button>`;
+        } else {
+          botones = `
+            <button onclick="window.enviarConstancia('${s.id}')" type="button" class="bg-sky-700 hover:bg-sky-600 text-white font-bold px-3.5 py-2.5 rounded-xl text-xs shadow-xs transition">1. Enviar Constancia</button>
+            <button onclick="window.emitirFactura('${s.id}')" type="button" class="bg-[#082022] hover:bg-[#0e3336] text-white font-extrabold px-3.5 py-2.5 rounded-xl text-xs shadow-xs transition">2. Emitir Factura</button>`;
         }
 
         const origenBadge = s.registradoPor === "conductor"
@@ -508,40 +655,62 @@
               <div class="flex flex-wrap items-center gap-2">
                 <span class="bg-[#082022] text-[#c5b496] font-extrabold px-2.5 py-0.5 rounded-lg">Unidad #${s.unidadNumero} (${s.placa})</span>
                 ${origenBadge}
+                <span class="font-bold text-slate-500">${s.ticketCodigo ? "#" + s.ticketCodigo : ""}</span>
                 <span class="font-extrabold text-[#082022]">${s.razonSocial}</span>
                 <span class="text-slate-500 font-medium">RUC: ${s.ruc}</span>
-                ${badgeEstado}
+                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${clsEstado}">${txtEstado}</span>
+                ${extras.join("")}
               </div>
-              <p class="text-slate-700"><b>Ruta:</b> ${s.ruta} • <b>Concepto:</b> ${s.concepto}</p>
-              <p class="text-slate-500"><b>Contacto:</b> ${s.contacto} • <b>Pago:</b> ${s.metodoPago === 'conductor' ? 'Al conductor' : 'Cuenta SAC'} • <b>Retención SAC (${s.metodoPago === 'conductor' ? pctMostrar + '%' : 'no aplica'}):</b> S/ ${retencion.toFixed(2)}</p>
+              <p class="text-slate-700"><b>Ruta:</b> ${s.ruta} • <b>Concepto:</b> ${s.concepto} • <b>Fecha:</b> ${s.fechaTexto || ""}</p>
+              <p class="text-slate-500"><b>Contacto:</b> ${s.contacto} • ${detallePago}</p>
+              ${est === "rechazada" && s.motivoRechazo ? `<p class="text-rose-700"><b>Motivo:</b> ${s.motivoRechazo}</p>` : ""}
             </div>
             <div class="flex flex-wrap items-center justify-between lg:justify-end gap-2.5 pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-200">
               <div class="text-left lg:text-right mr-1">
                 <span class="text-[10px] text-slate-500 block">Total Factura</span>
                 <span class="text-lg font-extrabold text-[#082022]">S/ ${monto.toFixed(2)}</span>
               </div>
-              <button onclick="window.enviarConstancia('${s.id}')" type="button" class="bg-sky-700 hover:bg-sky-600 text-white font-bold px-3.5 py-2.5 rounded-xl text-xs shadow-xs transition">
-                1. Enviar Constancia
-              </button>
-              <button onclick="window.emitirFactura('${s.id}')" type="button" class="bg-[#082022] hover:bg-[#0e3336] text-white font-extrabold px-3.5 py-2.5 rounded-xl text-xs shadow-xs transition">
-                2. Emitir Factura
-              </button>
+              ${botones}
             </div>
           </div>
         `;
       }).join("");
     }
 
-    // PASO 1: ENVIAR CONSTANCIA OFICIAL DESDE LA EMPRESA
+    // Abre el modal de mensaje (constancia / rechazo) con WhatsApp o correo listo
+    function abrirModalMensaje({ tag, titulo, subtitulo, mensaje, contacto }) {
+      document.getElementById("constanciaTag").textContent = tag;
+      document.getElementById("constanciaTitulo").textContent = titulo;
+      document.getElementById("constanciaSubtitulo").textContent = subtitulo;
+      document.getElementById("textoConstanciaPreview").textContent = mensaje;
+
+      const tel = String(contacto || "").replace(/\D/g, "");
+      const btnWa = document.getElementById("btnAbrirWaConstancia");
+      if (tel.length === 9 || tel.length >= 11) {
+        btnWa.href = linkWhatsapp(tel, mensaje);
+        btnWa.textContent = `Abrir WhatsApp (${contacto}) y Enviar`;
+      } else {
+        btnWa.href = `mailto:${encodeURIComponent(contacto)}?subject=${encodeURIComponent(titulo + " - " + EMPRESA_CONFIG.nombre)}&body=${encodeURIComponent(mensaje)}`;
+        btnWa.textContent = `Enviar por Correo (${contacto})`;
+      }
+      document.getElementById("btnCopiarConstancia").onclick = () => {
+        navigator.clipboard.writeText(mensaje);
+        document.getElementById("btnCopiarConstancia").textContent = "¡Copiado! ✓";
+        setTimeout(() => { document.getElementById("btnCopiarConstancia").textContent = "Copiar texto"; }, 2000);
+      };
+      document.getElementById("modalConstancia").classList.remove("hidden");
+    }
+
+    // PASO 1 (pago al conductor): constancia de recepción de datos
     window.enviarConstancia = async (id) => {
       const s = solicitudes.find(x => x.id === id);
       if (!s) return;
-
       const monto = Number(s.monto || 0);
-      const mensajeConstancia =
+      const mensaje =
         `*TRANSPORTES SEÑOR DE HUANCA ESPINAR S.A.C.*\n` +
-        `RUC: 20612345678 • Central Corporativa\n\n` +
+        `RUC: ${EMPRESA_CONFIG.ruc} • Central Corporativa\n\n` +
         `Estimado cliente, confirmamos la *recepción de sus datos* para emisión de Factura Electrónica:\n` +
+        `• *Ticket:* ${s.ticketCodigo || "-"}\n` +
         `• *Empresa:* ${s.razonSocial}\n` +
         `• *RUC:* ${s.ruc}\n` +
         `• *Servicio:* ${s.concepto} (${s.ruta})\n` +
@@ -549,131 +718,213 @@
         `• *Importe Total:* S/ ${monto.toFixed(2)}\n\n` +
         `En breve recibirá su comprobante PDF por este medio. Si desea programar su *unidad de retorno*, respóndanos por este chat.`;
 
-      document.getElementById("constanciaSubtitulo").textContent = `Destino: ${s.contacto} • Unidad #${s.unidadNumero}`;
-      document.getElementById("textoConstanciaPreview").textContent = mensajeConstancia;
+      abrirModalMensaje({
+        tag: "Paso 1 • Confirmación Corporativa",
+        titulo: "Enviar Constancia de Recepción",
+        subtitulo: `Destino: ${s.contacto} • Unidad #${s.unidadNumero}`,
+        mensaje, contacto: s.contacto
+      });
 
-      const tel = String(s.contacto || "").replace(/\D/g, "");
-      const waNum = tel.length === 9 ? "51" + tel : (tel.length >= 11 ? tel : "");
-      const btnWa = document.getElementById("btnAbrirWaConstancia");
-      if (waNum) {
-        btnWa.href = `https://wa.me/${waNum}?text=${encodeURIComponent(mensajeConstancia)}`;
-        btnWa.textContent = `Abrir WhatsApp (${s.contacto}) y Enviar`;
-      } else {
-        btnWa.href = `mailto:${encodeURIComponent(s.contacto)}?subject=${encodeURIComponent("Constancia de Solicitud de Factura - Señor de Huanca Espinar S.A.C.")}&body=${encodeURIComponent(mensajeConstancia)}`;
-        btnWa.textContent = `Enviar por Correo (${s.contacto})`;
-      }
-
-      document.getElementById("btnCopiarConstancia").onclick = () => {
-        navigator.clipboard.writeText(mensajeConstancia);
-        document.getElementById("btnCopiarConstancia").textContent = "¡Copiado! ✓";
-        setTimeout(() => {
-          document.getElementById("btnCopiarConstancia").textContent = "Copiar texto";
-        }, 2000);
-      };
-
-      document.getElementById("modalConstancia").classList.remove("hidden");
-
-      if ((s.estado || "pendiente") === "pendiente") {
-        if (isFirebaseConfigured && db) {
-          await updateDoc(doc(db, "solicitudes", id), { estado: "constancia_enviada" });
-        } else {
-          s.estado = "constancia_enviada";
-          localStorage.setItem("sh_solicitudes", JSON.stringify(solicitudes));
-          renderSolicitudes();
-        }
+      if ((s.estado || "pendiente") === "pendiente" && isFirebaseConfigured && db) {
+        await updateDoc(doc(db, "solicitudes", id), { estado: "constancia_enviada" });
       }
     };
 
-    // PASO 2: EMITIR FACTURA ELECTRÓNICA SUNAT
-    window.emitirFactura = async (id) => {
-      const s = solicitudes.find(x => x.id === id);
-      if (!s) return;
+    function mostrarModalFactura(s) {
       const monto = Number(s.monto || 0);
-      const base = +(monto / 1.18).toFixed(2);
-      const igv = +(monto - base).toFixed(2);
-      const pctRet = parseFloat(document.getElementById("inputRetencion").value) || EMPRESA_CONFIG.retencionPorDefecto;
-      const retencion = s.metodoPago === "conductor" ? +(monto * (pctRet / 100)).toFixed(2) : 0;
-
-      if (isFirebaseConfigured && db) {
-        // Transacción: lee el estado y la deuda reales en la base y aplica la retención UNA sola vez,
-        // aunque se haga doble clic o dos personas emitan a la vez.
-        try {
-          await runTransaction(db, async (tx) => {
-            const solRef = doc(db, "solicitudes", id);
-            const solSnap = await tx.get(solRef);
-            if (!solSnap.exists()) throw new Error("La solicitud ya no existe.");
-            if (solSnap.data().estado === "emitida") return; // ya emitida: no volver a cobrar
-
-            let uRef = null, uSnap = null;
-            if (retencion > 0 && s.unidadId && s.unidadId !== "POR_DEFINIR") {
-              uRef = doc(db, "unidades", s.unidadId);
-              uSnap = await tx.get(uRef);
-            }
-            if (uSnap && uSnap.exists()) {
-              const nuevaDeuda = +(Number(uSnap.data().deuda || 0) + retencion).toFixed(2);
-              tx.update(uRef, { deuda: nuevaDeuda, activo: nuevaDeuda <= EMPRESA_CONFIG.limiteDeudaBloqueo });
-            }
-            tx.update(solRef, {
-              estado: "emitida",
-              pctRetencion: retencion > 0 ? pctRet : 0,
-              retencionAplicada: uSnap && uSnap.exists() ? retencion : 0
-            });
-          });
-        } catch (e) {
-          alert("No se pudo emitir la factura: " + e.message);
-          return;
-        }
-      } else {
-        if (s.estado !== "emitida") {
-          const u = unidades.find(x => x.id === s.unidadId);
-          if (u && retencion > 0) {
-            u.deuda = +(Number(u.deuda || 0) + retencion).toFixed(2);
-            u.activo = u.deuda <= EMPRESA_CONFIG.limiteDeudaBloqueo;
-            renderFlota();
-          }
-          s.estado = "emitida";
-          s.pctRetencion = retencion > 0 ? pctRet : 0;
-          s.retencionAplicada = u ? retencion : 0;
-          localStorage.setItem("sh_solicitudes", JSON.stringify(solicitudes));
-          renderSolicitudes();
-        }
-      }
-
+      const base = r2(monto / 1.18);
+      const igv = r2(monto - base);
       document.getElementById("detalleFacturaModal").innerHTML = `
+        <div><b>Ticket:</b> ${s.ticketCodigo || "-"}</div>
         <div><b>Cliente:</b> ${s.razonSocial}</div>
         <div><b>RUC Cliente:</b> ${s.ruc}</div>
         <div><b>Servicio:</b> ${s.concepto} (${s.ruta})</div>
         <div><b>Unidad / Placa:</b> #${s.unidadNumero} (${s.placa})</div>
+        ${s.metodoPago === "empresa" ? `<div><b>Pago verificado:</b> Cuenta S.A.C. • Operación ${s.operacion || "-"}</div>` : ""}
         <hr class="my-2 border-slate-200" />
         <div class="flex justify-between"><span>Op. Gravada:</span><b>S/ ${base.toFixed(2)}</b></div>
         <div class="flex justify-between"><span>IGV (18%):</span><b>S/ ${igv.toFixed(2)}</b></div>
         <div class="flex justify-between text-sm text-[#082022] pt-1"><span>IMPORTE TOTAL:</span><b>S/ ${monto.toFixed(2)}</b></div>
       `;
-
+      const intro = s.metodoPago === "empresa"
+        ? `Estimado cliente, *recibimos su pago* (operación ${s.operacion || "-"}) y su Factura Electrónica ha sido emitida:`
+        : `Estimado cliente, su Factura Electrónica ha sido emitida:`;
+      const msg = `*${EMPRESA_CONFIG.nombre.toUpperCase()}*\nRUC: ${EMPRESA_CONFIG.ruc}\n\n${intro}\n` +
+        `• *Ticket:* ${s.ticketCodigo || "-"}\n` +
+        `• *Cliente:* ${s.razonSocial} (RUC ${s.ruc})\n` +
+        `• *Servicio:* ${s.concepto} - ${s.ruta}\n` +
+        `• *Total:* S/ ${monto.toFixed(2)} (IGV incluido)\n\nGracias por viajar con nosotros.`;
       const tel = String(s.contacto || "").replace(/\D/g, "");
-      const waNum = tel.length === 9 ? "51" + tel : EMPRESA_CONFIG.whatsappCentral;
-      const msg = encodeURIComponent(`*SEÑOR DE HUANCA ESPINAR S.A.C.*
-RUC: 20612345678
-
-Estimado cliente, su Factura Electrónica ha sido emitida:
-• *Cliente:* ${s.razonSocial} (RUC ${s.ruc})
-• *Servicio:* ${s.concepto} - ${s.ruta}
-• *Total:* S/ ${monto.toFixed(2)} (IGV incluido)
-
-Gracias por viajar con nosotros.`);
-      document.getElementById("btnEnviarWhatsappCliente").href = `https://wa.me/${waNum}?text=${msg}`;
+      document.getElementById("btnEnviarWhatsappCliente").href = (tel.length === 9 || tel.length >= 11)
+        ? linkWhatsapp(tel, msg)
+        : `mailto:${encodeURIComponent(s.contacto)}?subject=${encodeURIComponent("Factura Electrónica - " + EMPRESA_CONFIG.nombre)}&body=${encodeURIComponent(msg)}`;
       document.getElementById("modalFactura").classList.remove("hidden");
+    }
+
+    window.reenviarFactura = (id) => {
+      const s = solicitudes.find(x => x.id === id);
+      if (s) mostrarModalFactura(s);
+    };
+
+    // PASO 2 (pago al conductor): emitir factura y sumar la retención a la deuda del chofer
+    window.emitirFactura = async (id) => {
+      if (!requiereFirebase()) return;
+      const s = solicitudes.find(x => x.id === id);
+      if (!s) return;
+      if (s.metodoPago === "empresa") {
+        alert('Los pagos a la cuenta S.A.C. se emiten con el botón "Pago recibido", después de verificar el dinero.');
+        return;
+      }
+      const monto = Number(s.monto || 0);
+      const pctRet = pctActual();
+      const retencion = r2(monto * pctRet / 100);
+
+      try {
+        // Transacción: lee estado y saldo reales; la retención se aplica UNA sola vez
+        await runTransaction(db, async (tx) => {
+          const solRef = doc(db, "solicitudes", id);
+          const solSnap = await tx.get(solRef);
+          if (!solSnap.exists()) throw new Error("La solicitud ya no existe.");
+          if (solSnap.data().estado === "emitida") return;
+
+          let uSnap = null;
+          if (s.unidadId && s.unidadId !== "POR_DEFINIR") uSnap = await tx.get(doc(db, "unidades", s.unidadId));
+          const conUnidad = uSnap && uSnap.exists();
+          if (conUnidad) {
+            const u = uSnap.data();
+            const eb = estadoBloqueo(u);
+            if (eb.bloqueado) {
+              throw new Error(`la unidad #${u.numero} está bloqueada (${eb.texto}) No se puede emitir una factura cobrada por el conductor hasta que regularice su deuda.`);
+            }
+            escribirMovimientoTx(tx, s.unidadId, u, {
+              tipo: "retencion", delta: retencion, ref: id,
+              descripcion: `Retención ${pctRet}% • ${s.ticketCodigo || ""} ${s.razonSocial} (S/ ${monto.toFixed(2)})`
+            });
+          }
+          tx.update(solRef, {
+            estado: "emitida",
+            pctRetencion: pctRet,
+            retencionAplicada: conUnidad ? retencion : 0,
+            emitidaEn: Date.now()
+          });
+        });
+      } catch (e) {
+        alert("No se pudo emitir la factura: " + e.message);
+        return;
+      }
+      mostrarModalFactura(s);
+    };
+
+    // Pago a la cuenta S.A.C. verificado en banco/Yape: se emite la factura y se acredita el % del chofer
+    window.confirmarPago = async (id) => {
+      if (!requiereFirebase()) return;
+      const s = solicitudes.find(x => x.id === id);
+      if (!s) return;
+      const monto = Number(s.monto || 0);
+      const pctRet = pctActual();
+      const pctChofer = 100 - pctRet;
+      const credito = r2(monto * pctChofer / 100);
+
+      try {
+        await runTransaction(db, async (tx) => {
+          const solRef = doc(db, "solicitudes", id);
+          const solSnap = await tx.get(solRef);
+          if (!solSnap.exists()) throw new Error("La solicitud ya no existe.");
+          const est = solSnap.data().estado;
+          if (est === "emitida") return;
+          if (est !== "pago_por_verificar") throw new Error("la solicitud no está pendiente de verificación de pago.");
+
+          let uSnap = null;
+          if (s.unidadId && s.unidadId !== "POR_DEFINIR") uSnap = await tx.get(doc(db, "unidades", s.unidadId));
+          const conUnidad = uSnap && uSnap.exists();
+          if (conUnidad) {
+            escribirMovimientoTx(tx, s.unidadId, uSnap.data(), {
+              tipo: "credito_viaje", delta: -credito, ref: id,
+              medio: "Cuenta S.A.C.", operacion: s.operacion || "",
+              descripcion: `Crédito ${pctChofer}% • viaje pagado a la S.A.C. • ${s.ticketCodigo || ""} (S/ ${monto.toFixed(2)})`
+            });
+          }
+          tx.update(solRef, {
+            estado: "emitida",
+            pagoVerificado: true,
+            verificadoEn: Date.now(),
+            pctRetencion: pctRet,
+            retencionAplicada: 0,
+            creditoChofer: conUnidad ? credito : 0,
+            emitidaEn: Date.now()
+          });
+        });
+      } catch (e) {
+        alert("No se pudo confirmar el pago: " + e.message);
+        return;
+      }
+      mostrarModalFactura(s);
+    };
+
+    // El dinero no llegó: se rechaza (sin factura y sin movimiento en el saldo del chofer)
+    window.rechazarPago = async (id) => {
+      if (!requiereFirebase()) return;
+      const s = solicitudes.find(x => x.id === id);
+      if (!s) return;
+      const motivo = "No se encontró el pago en la cuenta de la empresa.";
+      try {
+        await runTransaction(db, async (tx) => {
+          const solRef = doc(db, "solicitudes", id);
+          const solSnap = await tx.get(solRef);
+          if (!solSnap.exists()) throw new Error("La solicitud ya no existe.");
+          if (solSnap.data().estado !== "pago_por_verificar") throw new Error("la solicitud ya no está pendiente de verificación.");
+          tx.update(solRef, { estado: "rechazada", motivoRechazo: motivo, rechazadaEn: Date.now() });
+        });
+      } catch (e) {
+        alert("No se pudo rechazar: " + e.message);
+        return;
+      }
+      const mensaje =
+        `*${EMPRESA_CONFIG.nombre.toUpperCase()}*\n\n` +
+        `Estimado cliente, *no encontramos su pago* para la solicitud de factura:\n` +
+        `• *Ticket:* ${s.ticketCodigo || "-"}\n` +
+        `• *Monto:* S/ ${Number(s.monto || 0).toFixed(2)}\n` +
+        `• *Operación indicada:* ${s.operacion || "-"}\n\n` +
+        `Si ya realizó el pago, por favor envíenos la captura por este chat para revisarlo. ` +
+        `Recuerde que la factura se emite solo cuando el pago llega a la cuenta de la empresa.`;
+      abrirModalMensaje({
+        tag: "Pago no recibido",
+        titulo: "Avisar al pasajero",
+        subtitulo: `Destino: ${s.contacto} • Ticket ${s.ticketCodigo || ""}`,
+        mensaje, contacto: s.contacto
+      });
+    };
+
+    // Por si se rechazó por error: vuelve a "pago por verificar"
+    window.reabrirSolicitud = async (id) => {
+      if (!requiereFirebase()) return;
+      await updateDoc(doc(db, "solicitudes", id), { estado: "pago_por_verificar", motivoRechazo: "" });
     };
 
     document.getElementById("btnCerrarModalFact").addEventListener("click", () => {
       document.getElementById("modalFactura").classList.add("hidden");
     });
 
+    // =====================================================================
+    // FLOTA, SALDOS, ABONOS E HISTORIAL
+    // =====================================================================
     function renderFlota() {
       const tbody = document.getElementById("tablaFlotaBody");
       tbody.innerHTML = unidades.map(u => {
-        const deuda = Number(u.deuda || 0);
-        const bloq = estaBloqueada(u);
+        const eb = estadoBloqueo(u);
+        const ts = textoSaldo(u.deuda);
+        let plazo = "";
+        if (r2(u.deuda) > 0 && eb.venceEnDias != null) {
+          plazo = eb.venceEnDias < 0
+            ? `<div class="text-[10px] font-bold text-rose-600">Vencida hace ${Math.floor(-eb.venceEnDias)} día(s)</div>`
+            : `<div class="text-[10px] font-semibold text-slate-500">Vence en ${Math.ceil(eb.venceEnDias)} día(s)</div>`;
+        }
+        const saldoHtml = ts.aFavor
+          ? `<span class="text-emerald-700">A favor S/ ${ts.monto.toFixed(2)}</span>`
+          : `<span class="${eb.bloqueado ? "text-rose-600" : "text-[#082022]"}">S/ ${ts.monto.toFixed(2)}</span>`;
+        const estadoTxt = eb.bloqueado
+          ? `BLOQUEADO • ${eb.motivo === "tope" ? "> S/ " + EMPRESA_CONFIG.limiteDeudaBloqueo : "+" + EMPRESA_CONFIG.diasMaximoDeuda + " días"}`
+          : "ACTIVO";
         return `
           <tr class="hover:bg-[#f8fafa] transition-colors">
             <td class="p-3 font-extrabold text-[#082022]">#${u.numero}</td>
@@ -682,29 +933,179 @@ Gracias por viajar con nosotros.`);
               <div class="text-[11px] text-slate-500">${u.placa} • ${u.vehiculo}</div>
             </td>
             <td class="p-3 font-semibold text-purple-700">${u.yape}</td>
-            <td class="p-3 font-extrabold ${bloq ? 'text-rose-600' : 'text-[#082022]'}">S/ ${deuda.toFixed(2)}</td>
+            <td class="p-3 font-extrabold">${saldoHtml}${plazo}</td>
             <td class="p-3">
-              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${bloq ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-800'}">
-                ${bloq ? 'BLOQUEADO (>S/100)' : 'ACTIVO'}
-              </span>
+              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${eb.bloqueado ? "bg-rose-100 text-rose-700" : "bg-emerald-100 text-emerald-800"}">${estadoTxt}</span>
             </td>
-            <td class="p-3 text-right">
-              <button onclick="window.liquidarDeuda('${u.id}')" type="button" class="bg-[#082022] hover:bg-[#0e3336] text-white font-bold px-3 py-1.5 rounded-xl text-[11px] transition">
-                Liquidar a S/ 0
-              </button>
+            <td class="p-3 text-right whitespace-nowrap">
+              ${r2(u.deuda) > 0 ? `<button onclick="window.abrirMovimiento('${u.id}','abono')" type="button" class="bg-[#082022] hover:bg-[#0e3336] text-white font-bold px-3 py-1.5 rounded-xl text-[11px] transition">Registrar abono</button>` : ""}
+              ${ts.aFavor ? `<button onclick="window.abrirMovimiento('${u.id}','pago_chofer')" type="button" class="bg-emerald-700 hover:bg-emerald-600 text-white font-bold px-3 py-1.5 rounded-xl text-[11px] transition">Pagar al chofer</button>` : ""}
+              <button onclick="window.verHistorial('${u.id}')" type="button" class="bg-white border border-slate-300 hover:bg-slate-100 text-[#082022] font-bold px-3 py-1.5 rounded-xl text-[11px] transition">Historial</button>
             </td>
           </tr>
         `;
       }).join("");
     }
 
-    window.liquidarDeuda = async (id) => {
-      if (isFirebaseConfigured && db) {
-        await updateDoc(doc(db, "unidades", id), { deuda: 0, activo: true });
-      } else {
-        unidades = unidades.map(u => u.id === id ? { ...u, deuda: 0, activo: true } : u);
-        renderFlota();
+    // ---- Modal de abono (chofer paga a la S.A.C.) / pago de la S.A.C. al chofer ----
+    let movModo = null;
+    let movUnidadId = null;
+
+    window.abrirMovimiento = (unidadId, modo) => {
+      const u = unidadDe(unidadId);
+      if (!u) return;
+      movModo = modo;
+      movUnidadId = unidadId;
+      const ts = textoSaldo(u.deuda);
+      document.getElementById("movTag").textContent = `Unidad #${u.numero} • ${u.chofer}`;
+      document.getElementById("movTitulo").textContent = modo === "abono" ? "Registrar abono del chofer" : "Registrar pago de la empresa al chofer";
+      document.getElementById("movSaldoActual").textContent = `Saldo actual: ${ts.etiqueta} S/ ${ts.monto.toFixed(2)}`;
+      document.getElementById("btnMovTotal").textContent = `Total (S/ ${ts.monto.toFixed(2)})`;
+      ["movMonto", "movOperacion", "movNota"].forEach(i => { document.getElementById(i).value = ""; });
+      document.getElementById("movError").classList.add("hidden");
+      document.getElementById("modalMovimiento").classList.remove("hidden");
+    };
+
+    document.getElementById("btnCerrarMov").addEventListener("click", () => {
+      document.getElementById("modalMovimiento").classList.add("hidden");
+    });
+    document.getElementById("btnMovTotal").addEventListener("click", () => {
+      const u = unidadDe(movUnidadId);
+      if (u) document.getElementById("movMonto").value = Math.abs(r2(u.deuda)).toFixed(2);
+    });
+
+    document.getElementById("btnGuardarMov").addEventListener("click", async () => {
+      if (!requiereFirebase()) return;
+      const err = document.getElementById("movError");
+      const mostrarError = (t) => { err.textContent = t; err.classList.remove("hidden"); };
+      err.classList.add("hidden");
+
+      const u = unidadDe(movUnidadId);
+      const monto = r2(parseFloat(document.getElementById("movMonto").value));
+      const medio = document.getElementById("movMedio").value;
+      const operacion = document.getElementById("movOperacion").value.trim();
+      const nota = document.getElementById("movNota").value.trim();
+
+      if (!u) return mostrarError("Unidad no encontrada.");
+      if (!(monto > 0)) return mostrarError("Ingresa un monto mayor a S/ 0.00.");
+      if (movModo === "abono" && medio !== "Efectivo" && !normalizarOperacion(operacion)) {
+        return mostrarError("Ingresa el número de operación del Yape o transferencia.");
       }
+      if (movModo === "pago_chofer" && monto > textoSaldo(u.deuda).monto + 0.004) {
+        return mostrarError("El pago no puede ser mayor que el saldo a favor del chofer.");
+      }
+
+      const btn = document.getElementById("btnGuardarMov");
+      btn.disabled = true;
+      try {
+        await runTransaction(db, async (tx) => {
+          // Lecturas primero
+          let opSnap = null;
+          const reservar = movModo === "abono" && normalizarOperacion(operacion);
+          if (reservar) opSnap = await tx.get(refOperacion(operacion));
+          const uSnap = await tx.get(doc(db, "unidades", movUnidadId));
+          if (!uSnap.exists()) throw new Error("Unidad no encontrada.");
+          if (opSnap && opSnap.exists()) throw new Error(`el número de operación ${operacion} ya fue registrado antes.`);
+          // Escrituras
+          if (reservar) tx.set(refOperacion(operacion), { tipo: "abono_gerencia", unidadId: movUnidadId, monto, fechaMs: Date.now() });
+          escribirMovimientoTx(tx, movUnidadId, uSnap.data(), movModo === "abono"
+            ? { tipo: "abono", delta: -monto, medio, operacion, nota, descripcion: `Abono registrado por gerencia (${medio})` }
+            : { tipo: "pago_chofer", delta: monto, medio, operacion, nota, descripcion: `Pago de la empresa al chofer (${medio})` });
+        });
+        document.getElementById("modalMovimiento").classList.add("hidden");
+      } catch (e) {
+        mostrarError("No se pudo guardar: " + e.message);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    // ---- Abonos reportados por el chofer ----
+    function renderAbonosPendientes() {
+      const pend = abonos.filter(a => a.estado === "pendiente");
+      document.getElementById("badgeAbonosPend").textContent = pend.length;
+      const cont = document.getElementById("listaAbonosPend");
+      if (!pend.length) {
+        cont.innerHTML = `<p class="text-slate-500">No hay abonos pendientes.</p>`;
+        return;
+      }
+      cont.innerHTML = pend.map(a => `
+        <div class="bg-white border border-sky-200 rounded-xl p-3 flex flex-col md:flex-row md:items-center justify-between gap-2">
+          <div>
+            <div class="font-extrabold text-[#082022]">Unidad #${a.unidadNumero} • ${a.chofer} — S/ ${Number(a.monto).toFixed(2)}</div>
+            <div class="text-[11px] text-slate-500">${a.medio} • Operación <b>${a.operacion || "-"}</b> • ${a.fechaTexto || ""}</div>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <input id="motivoAb-${a.id}" type="text" placeholder="Motivo si rechazas" class="rounded-lg border border-slate-300 px-2 py-1.5 text-[11px] w-40" />
+            <button onclick="window.aprobarAbono('${a.id}')" type="button" class="bg-emerald-700 hover:bg-emerald-600 text-white font-bold px-3 py-1.5 rounded-lg text-[11px]">Aprobar</button>
+            <button onclick="window.rechazarAbono('${a.id}')" type="button" class="bg-rose-600 hover:bg-rose-500 text-white font-bold px-3 py-1.5 rounded-lg text-[11px]">Rechazar</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    window.aprobarAbono = async (id) => {
+      if (!requiereFirebase()) return;
+      try {
+        await runTransaction(db, async (tx) => {
+          const abRef = doc(db, "abonos", id);
+          const abSnap = await tx.get(abRef);
+          if (!abSnap.exists()) throw new Error("El abono ya no existe.");
+          const a = abSnap.data();
+          if (a.estado !== "pendiente") return; // ya resuelto: no descontar dos veces
+          const uSnap = await tx.get(doc(db, "unidades", a.unidadId));
+          if (!uSnap.exists()) throw new Error("Unidad no encontrada.");
+          escribirMovimientoTx(tx, a.unidadId, uSnap.data(), {
+            tipo: "abono", delta: -r2(a.monto), ref: id, medio: a.medio, operacion: a.operacion,
+            registradoPor: "chofer (aprobado por gerencia)",
+            descripcion: `Abono reportado por el chofer (${a.medio})`
+          });
+          tx.update(abRef, { estado: "aprobado", resueltoEn: Date.now() });
+        });
+      } catch (e) {
+        alert("No se pudo aprobar: " + e.message);
+      }
+    };
+
+    window.rechazarAbono = async (id) => {
+      if (!requiereFirebase()) return;
+      const motivo = (document.getElementById("motivoAb-" + id)?.value || "").trim() || "No se encontró el pago en la cuenta de la empresa.";
+      await updateDoc(doc(db, "abonos", id), { estado: "rechazado", motivo, resueltoEn: Date.now() });
+    };
+
+    // ---- Historial (estado de cuenta) ----
+    let historialUnidadAbierta = null;
+    const TIPO_MOV = {
+      retencion: "Retención por viaje cobrado por el chofer",
+      credito_viaje: "Crédito por viaje pagado a la S.A.C.",
+      abono: "Abono del chofer",
+      pago_chofer: "Pago de la empresa al chofer"
+    };
+
+    function renderHistorial(unidadId) {
+      const u = unidadDe(unidadId);
+      const ts = textoSaldo(u?.deuda);
+      document.getElementById("histTitulo").textContent = `Unidad #${u?.numero} • ${u?.chofer} — ${ts.etiqueta} S/ ${ts.monto.toFixed(2)}`;
+      const lista = movimientos.filter(m => m.unidadId === unidadId);
+      document.getElementById("histLista").innerHTML = lista.length ? lista.map(m => `
+        <div class="border border-slate-200 rounded-xl p-3 flex justify-between gap-3 bg-[#f8fafa]">
+          <div>
+            <div class="font-extrabold text-[#082022]">${TIPO_MOV[m.tipo] || m.tipo}</div>
+            <div class="text-[11px] text-slate-600">${m.descripcion || ""}${m.operacion ? " • Op. " + m.operacion : ""}${m.nota ? " • " + m.nota : ""}</div>
+            <div class="text-[10px] text-slate-400">${m.fechaTexto || ""} • ${m.registradoPor || ""}</div>
+          </div>
+          <div class="text-right shrink-0">
+            <div class="font-extrabold ${m.delta > 0 ? "text-rose-600" : "text-emerald-700"}">${m.delta > 0 ? "+" : "−"} S/ ${Math.abs(m.delta).toFixed(2)}</div>
+            <div class="text-[10px] text-slate-500">Saldo: S/ ${Number(m.saldoResultante).toFixed(2)}</div>
+          </div>
+        </div>
+      `).join("") : `<p class="text-slate-500">Sin movimientos registrados.</p>`;
+    }
+
+    window.verHistorial = (unidadId) => {
+      historialUnidadAbierta = unidadId;
+      renderHistorial(unidadId);
+      document.getElementById("modalHistorial").classList.remove("hidden");
     };
 
     function renderGastos() {
