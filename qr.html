@@ -387,11 +387,14 @@
       isFirebaseConfigured, EMPRESA_CONFIG, cargarFlota, generarTicket
     } from "./firebase-config.js";
 
-    // Flota real desde Firestore (FLOTA_INICIAL solo como respaldo sin conexión)
-    let flota = await cargarFlota();
-
     const params = new URLSearchParams(window.location.search);
     const unidadParam = (params.get("unidad") || params.get("u") || "").trim();
+
+    // Si viene del QR de una unidad, mostrar "Pedir Factura" de inmediato mientras carga la flota
+    if (unidadParam) activarTab("tabFactura");
+
+    // Flota real desde Firestore (FLOTA_INICIAL solo como respaldo sin conexión)
+    let flota = await cargarFlota();
 
     let unidadQrDetectada = null;
     let pagoSeleccionado = null;

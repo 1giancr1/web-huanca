@@ -389,6 +389,7 @@
         arr.sort((a, b) => a.numero.localeCompare(b.numero));
         if (arr.length) unidades = arr;
         renderFlota();
+        renderRetornos(); // la lista de unidades disponibles para retorno depende de la deuda actual
       });
 
       onSnapshot(query(collection(db, "solicitudes"), orderBy("createdAt", "desc")), (snap) => {
