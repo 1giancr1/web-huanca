@@ -197,6 +197,21 @@
         <div class="w-12 h-12 rounded-2xl bg-[#082022] text-[#c5b496] flex items-center justify-center mx-auto text-lg font-extrabold">QR</div>
         <p id="txtAvisoSinQr" class="text-sm font-extrabold text-[#082022]">Escanea el código QR de la unidad</p>
         <p class="text-xs text-slate-600">Para pedir tu factura, escanea con tu celular el código QR que está dentro del vehículo en el que viajaste. Así tu viaje queda registrado en la unidad correcta.</p>
+
+        <button id="btnEscanearQr" type="button"
+          class="w-full py-3.5 rounded-2xl bg-[#082022] hover:bg-[#0e3336] active:scale-[0.99] text-white font-extrabold text-sm shadow-lg transition">
+          📷 Abrir cámara y escanear QR
+        </button>
+
+        <!-- Lector de QR con la cámara -->
+        <div id="lectorQrBox" class="hidden space-y-2.5">
+          <div id="lectorQr" class="w-full max-w-xs mx-auto rounded-2xl overflow-hidden bg-black"></div>
+          <p id="lectorQrMsg" class="text-[11px] font-semibold text-slate-600">Apunta la cámara al código QR de la unidad</p>
+          <button id="btnCancelarEscaneo" type="button"
+            class="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-[#082022] font-bold text-xs transition">
+            Cancelar
+          </button>
+        </div>
       </div>
 
       <div id="formFacturaBody" class="space-y-3.5">
@@ -494,6 +509,81 @@
       }
       activarTab(unidadParam ? "tabFactura" : "tabRetorno");
     }
+
+    // -----------------------------------------------------------------------
+    // ESCANEAR EL QR DE LA UNIDAD CON LA CÁMARA (cuando se entra sin QR)
+    // -----------------------------------------------------------------------
+    let lectorQr = null;
+
+    function cargarLibreriaQr() {
+      return new Promise((resolve, reject) => {
+        if (window.Html5Qrcode) return resolve();
+        const s = document.createElement("script");
+        s.src = "https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js";
+        s.onload = () => resolve();
+        s.onerror = () => reject(new Error("No se pudo cargar el lector de QR. Revisa tu conexión."));
+        document.head.appendChild(s);
+      });
+    }
+
+    // Solo acepta QR de unidades de la empresa: una dirección .../qr?u=NN
+    function unidadDesdeTextoQr(texto) {
+      try {
+        const url = new URL(String(texto).trim(), window.location.origin);
+        const u = url.searchParams.get("u") || url.searchParams.get("unidad");
+        if (u && /^[A-Za-z0-9]{1,4}$/.test(u) && /\/qr(\.html)?\/?$/.test(url.pathname)) return u;
+      } catch (e) {}
+      return null;
+    }
+    window.__unidadDesdeTextoQr = unidadDesdeTextoQr; // usado en pruebas
+
+    async function detenerLector() {
+      if (lectorQr) {
+        try { await lectorQr.stop(); } catch (e) {}
+        try { lectorQr.clear(); } catch (e) {}
+        lectorQr = null;
+      }
+      document.getElementById("lectorQrBox").classList.add("hidden");
+      document.getElementById("btnEscanearQr").classList.remove("hidden");
+    }
+
+    document.getElementById("btnEscanearQr").addEventListener("click", async () => {
+      const msg = document.getElementById("lectorQrMsg");
+      msg.className = "text-[11px] font-semibold text-slate-600";
+      msg.textContent = "Abriendo la cámara...";
+      document.getElementById("btnEscanearQr").classList.add("hidden");
+      document.getElementById("lectorQrBox").classList.remove("hidden");
+      try {
+        await cargarLibreriaQr();
+        lectorQr = new window.Html5Qrcode("lectorQr");
+        await lectorQr.start(
+          { facingMode: "environment" },          // cámara trasera
+          { fps: 10, qrbox: { width: 220, height: 220 } },
+          async (texto) => {
+            const u = unidadDesdeTextoQr(texto);
+            if (!u) {
+              msg.className = "text-[11px] font-bold text-rose-600";
+              msg.textContent = "Ese código no es el QR de una unidad de Señor de Huanca. Apunta al QR que está dentro del vehículo.";
+              return;
+            }
+            msg.className = "text-[11px] font-bold text-emerald-700";
+            msg.textContent = `✓ Unidad #${u} detectada. Abriendo...`;
+            await detenerLector();
+            window.location.href = `/qr?u=${encodeURIComponent(u)}`;
+          },
+          () => {} // fotogramas sin QR: se ignoran
+        );
+        msg.textContent = "Apunta la cámara al código QR de la unidad";
+      } catch (e) {
+        msg.className = "text-[11px] font-bold text-rose-600";
+        msg.textContent = /permission|denied|notallowed/i.test(String(e && (e.name || e.message || e)))
+          ? "No diste permiso para usar la cámara. Actívalo en tu navegador o escanea el QR con la cámara de tu celular."
+          : "No pudimos abrir la cámara. Escanea el QR con la cámara de tu celular.";
+        if (lectorQr) { try { lectorQr.clear(); } catch (err) {} lectorQr = null; }
+      }
+    });
+
+    document.getElementById("btnCancelarEscaneo").addEventListener("click", detenerLector);
 
     // -----------------------------------------------------------------------
     // UNIDAD BLOQUEADA: solo se permite pago a la cuenta de la empresa
