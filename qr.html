@@ -192,28 +192,25 @@
     <!-- PESTAÑA 2: SOLICITAR FACTURA ELECTRÓNICA                            -->
     <!-- =================================================================== -->
     <section id="tabFactura" class="pasajeroTabPanel hidden p-5 space-y-3.5">
+      <!-- Sin QR (o QR inválido): la factura solo se pide escaneando el QR de la unidad -->
+      <div id="avisoSinQr" class="hidden text-center space-y-2 py-4">
+        <div class="w-12 h-12 rounded-2xl bg-[#082022] text-[#c5b496] flex items-center justify-center mx-auto text-lg font-extrabold">QR</div>
+        <p id="txtAvisoSinQr" class="text-sm font-extrabold text-[#082022]">Escanea el código QR de la unidad</p>
+        <p class="text-xs text-slate-600">Para pedir tu factura, escanea con tu celular el código QR que está dentro del vehículo en el que viajaste. Así tu viaje queda registrado en la unidad correcta.</p>
+      </div>
+
       <div id="formFacturaBody" class="space-y-3.5">
 
-        <!-- Selector de Unidad -->
-        <div id="bloqueSelectUnidadPasajero">
-          <div class="flex items-center justify-between mb-1">
-            <label class="block text-[11px] font-bold uppercase text-slate-600">¿En qué unidad o placa viajaste?</label>
-          </div>
-          <select id="pasajeroUnidadSelect" class="w-full rounded-xl bg-[#f8fafa] border border-slate-300 px-3 py-2.5 text-xs font-semibold text-[#082022] focus:border-[#082022] focus:outline-none">
-            <option value="">-- Selecciona la unidad o placa --</option>
-            <option value="POR_DEFINIR">No recuerdo la placa (Verificar en Central)</option>
-          </select>
-        </div>
+        <!-- La unidad viene fija desde el QR (no se puede cambiar) -->
+        <select id="pasajeroUnidadSelect" class="hidden" aria-hidden="true">
+          <option value=""></option>
+        </select>
 
-        <!-- Aviso de unidad bloqueada por QR -->
-        <div id="bloqueUnidadFijaQr" class="hidden bg-emerald-50 border border-emerald-200 rounded-2xl px-3.5 py-2.5 flex items-center justify-between">
+        <div id="bloqueUnidadFijaQr" class="hidden bg-emerald-50 border border-emerald-200 rounded-2xl px-3.5 py-2.5">
           <div class="text-xs">
             <span class="text-slate-600">Viaje registrado en:</span>
             <strong id="lblUnidadFijaTexto" class="text-[#082022] block">Unidad #01</strong>
           </div>
-          <button id="btnCambiarUnidadQr" type="button" class="text-[11px] font-bold text-[#082022] underline hover:opacity-80">
-            Cambiar
-          </button>
         </div>
 
         <!-- Aviso: unidad bloqueada → solo pago a la cuenta de la empresa -->
@@ -483,14 +480,19 @@
       document.getElementById("txtPlacaQr").textContent = unidadQrDetectada.placa;
 
       pasajeroUnidadSelect.value = unidadQrDetectada.id;
-      document.getElementById("bloqueSelectUnidadPasajero").classList.add("hidden");
       document.getElementById("bloqueUnidadFijaQr").classList.remove("hidden");
       document.getElementById("lblUnidadFijaTexto").textContent =
         `Unidad #${unidadQrDetectada.numero} • ${unidadQrDetectada.placa} (${unidadQrDetectada.chofer})`;
 
       activarTab("tabFactura");
     } else {
-      activarTab("tabRetorno");
+      // Sin QR válido no se puede pedir factura (evita registrar el viaje en otra unidad)
+      document.getElementById("formFacturaBody").classList.add("hidden");
+      document.getElementById("avisoSinQr").classList.remove("hidden");
+      if (unidadParam) {
+        document.getElementById("txtAvisoSinQr").textContent = "Código QR no válido. Escanea el QR de la unidad nuevamente.";
+      }
+      activarTab(unidadParam ? "tabFactura" : "tabRetorno");
     }
 
     // -----------------------------------------------------------------------
@@ -508,7 +510,6 @@
         document.querySelector('.pasPagoBtn[data-pago^="empresa"]').click(); // única opción
       }
     }
-    pasajeroUnidadSelect.addEventListener("change", aplicarRestriccionUnidad);
 
     document.getElementById("lblCuentaAvisoBloqueo").textContent =
       `Yape S.A.C.: ${EMPRESA_CONFIG.yapeEmpresa} • ${EMPRESA_CONFIG.cuentaBCP}`;
@@ -516,10 +517,6 @@
       document.getElementById("modalAvisoBloqueo").classList.add("hidden");
     });
 
-    document.getElementById("btnCambiarUnidadQr").addEventListener("click", () => {
-      document.getElementById("bloqueUnidadFijaQr").classList.add("hidden");
-      document.getElementById("bloqueSelectUnidadPasajero").classList.remove("hidden");
-    });
 
     if (isFirebaseConfigured && db) {
       onSnapshot(query(collection(db, "solicitudes"), orderBy("createdAt", "desc")), (snap) => {
@@ -732,7 +729,7 @@
 
       const unidadSelVal = pasajeroUnidadSelect.value;
       if (!unidadSelVal) {
-        errEl.textContent = "Selecciona en qué unidad o placa viajaste (o marca 'No recuerdo la placa').";
+        errEl.textContent = "Escanea el código QR de la unidad en la que viajaste para pedir tu factura.";
         errEl.classList.remove("hidden");
         return;
       }
