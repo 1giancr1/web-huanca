@@ -104,13 +104,15 @@
       </div>
 
       <!-- NAVEGACIÓN POR PESTAÑAS DEL CONDUCTOR -->
-      <div class="grid grid-cols-2 gap-1.5 bg-white p-1.5 rounded-2xl border border-slate-200/90 shadow-sm">
-        <button type="button" data-chofer-tab="tabTurno" class="choferTabBtn py-2.5 px-3 rounded-xl text-xs font-extrabold bg-[#082022] text-white shadow-sm transition">
-          1. Mi Turno y Deuda
+      <div class="grid grid-cols-3 gap-1.5 bg-white p-1.5 rounded-2xl border border-slate-200/90 shadow-sm">
+        <button type="button" data-chofer-tab="tabTurno" class="choferTabBtn py-2.5 px-2 rounded-xl text-xs font-extrabold bg-[#082022] text-white shadow-sm transition flex items-center justify-center gap-1.5">
+          Mi Turno
         </button>
-        <button type="button" data-chofer-tab="tabSubirFactura" class="choferTabBtn py-2.5 px-3 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition flex items-center justify-center gap-1.5">
-          <span>2. Subir Grifo/Taller</span>
-          <span class="bg-emerald-100 text-emerald-800 text-[10px] font-extrabold px-1.5 py-0.5 rounded-md">Foto</span>
+        <button type="button" data-chofer-tab="tabSubirFactura" class="choferTabBtn py-2.5 px-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition flex items-center justify-center gap-1.5">
+          Grifo/Taller
+        </button>
+        <button type="button" data-chofer-tab="tabRanking" class="choferTabBtn py-2.5 px-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition flex items-center justify-center gap-1.5">
+          🏆 Metas
         </button>
       </div>
 
@@ -288,6 +290,20 @@
             </p>
           </div>
 
+          <!-- Datos de la empresa para dictar o mostrar en el grifo -->
+          <div class="bg-[#082022] text-white rounded-2xl p-4 space-y-1 text-center">
+            <span class="text-[10px] font-extrabold uppercase tracking-wider text-[#c5b496]">Pide tu factura a nombre de</span>
+            <div id="txtRazonEmpresa" class="text-sm font-extrabold">Señor de Huanca Espinar S.A.C.</div>
+            <div class="text-[11px] text-slate-300">RUC</div>
+            <div id="txtRucEmpresa" class="text-3xl font-extrabold tracking-wider text-[#c5b496]">00000000000</div>
+            <p class="text-[10px] text-slate-300 pt-1">Muestra esta pantalla al grifero. Las boletas no cuentan para tu meta.</p>
+          </div>
+
+          <!-- Avance rápido de la meta del mes -->
+          <button type="button" id="btnIrMeta" class="w-full text-left bg-amber-50 border border-amber-200 rounded-2xl px-3.5 py-2.5 text-[11px] text-amber-900 font-semibold">
+            <span id="txtMetaCorta">Meta del mes: cargando...</span>
+          </button>
+
           <!-- 1. Número de RUC con búsqueda automática SUNAT -->
           <div class="space-y-1.5">
             <label class="block text-xs font-bold text-slate-700">
@@ -380,6 +396,11 @@
             </div>
           </div>
 
+          <label class="flex items-start gap-2.5 bg-[#f8fafa] border border-slate-300 rounded-xl px-3 py-2.5 text-[11px] text-slate-700 font-semibold cursor-pointer">
+            <input id="gastoConfirmaEmpresa" type="checkbox" class="mt-0.5 w-4 h-4 accent-[#082022]" />
+            <span>Confirmo que es una <b>factura</b> (no boleta) emitida a nombre de <b id="txtConfirmaEmpresa">la empresa</b>.</span>
+          </label>
+
           <p id="gastoErrorMsg" class="hidden text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2"></p>
 
           <button id="btnGuardarGasto" type="button" class="w-full bg-[#082022] hover:bg-[#0e3336] active:scale-[0.99] text-white font-extrabold py-3.5 rounded-2xl text-sm shadow-lg transition">
@@ -395,6 +416,48 @@
           </div>
           <div id="listaMisGastos" class="space-y-2.5 text-xs text-slate-500">
             <p class="text-center py-2">Aún no has subido fotos de facturas en esta unidad.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- ================================================================ -->
+      <!-- PESTAÑA 3: META DEL MES, PREMIOS Y RANKING                        -->
+      <!-- ================================================================ -->
+      <div id="tabRanking" class="choferTabPanel hidden space-y-4">
+
+        <!-- Meta del mes -->
+        <div class="bg-white border border-slate-200/90 rounded-3xl p-5 space-y-3 shadow-sm">
+          <div>
+            <span id="lblMesMeta" class="text-[10px] font-extrabold uppercase tracking-wider text-amber-800 bg-amber-100 px-2.5 py-0.5 rounded-full">Meta del mes</span>
+            <h3 class="text-base font-extrabold text-[#082022] mt-1.5">Junta facturas y gana tu tanqueo</h3>
+            <p id="txtReglaMeta" class="text-[11px] text-slate-500 mt-0.5"></p>
+          </div>
+          <div class="space-y-1">
+            <div class="flex justify-between items-end">
+              <span id="lblMetaAvance" class="text-2xl font-extrabold text-[#082022]">S/ 0.00</span>
+              <span id="lblMetaObjetivo" class="text-xs font-bold text-slate-500">de S/ 0.00</span>
+            </div>
+            <div class="w-full h-3 bg-slate-200 rounded-full overflow-hidden">
+              <div id="barraMeta" class="h-full bg-amber-500 transition-all duration-300" style="width: 0%"></div>
+            </div>
+            <p id="txtMetaFalta" class="text-[11px] font-bold text-slate-600"></p>
+            <p id="txtMetaPendiente" class="hidden text-[10px] font-semibold text-slate-500"></p>
+          </div>
+          <div id="listaMisPremios" class="space-y-2"></div>
+        </div>
+
+        <!-- Ranking -->
+        <div class="bg-white border border-slate-200/90 rounded-3xl p-5 space-y-3 shadow-sm">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-sm font-extrabold text-[#082022]">Ranking del mes</h3>
+              <p class="text-[11px] text-slate-500">1 punto por cada S/ 10 en viajes facturados y por cada S/ 10 en facturas de grifo/taller aprobadas</p>
+            </div>
+          </div>
+          <div id="boxGanadorAnterior" class="hidden bg-amber-50 border border-amber-200 rounded-2xl px-3.5 py-2.5 text-[11px] text-amber-900"></div>
+          <div id="miPosicionRanking" class="hidden bg-[#082022] text-white rounded-2xl px-3.5 py-2.5 text-xs font-bold"></div>
+          <div id="listaRanking" class="space-y-1.5 text-xs text-slate-500">
+            <p class="text-center py-3">El ranking se actualiza cuando gerencia emite facturas y aprueba comprobantes.</p>
           </div>
         </div>
       </div>
@@ -618,7 +681,9 @@
     import {
       db, doc, onSnapshot, addDoc, collection, serverTimestamp, query, where, runTransaction,
       isFirebaseConfigured, EMPRESA_CONFIG, cargarFlota, estadoBloqueo, generarTicket,
-      textoSaldo, refOperacion, normalizarOperacion, r2, tsMs
+      textoSaldo, refOperacion, normalizarOperacion, r2, tsMs,
+      mesClave, mesAnterior, nombreMes, normalizarSerie, claveComprobante, estadoGasto, mesDeGasto,
+      programaConDefaults, estadoPremio, esc
     } from "./firebase-config.js";
 
     // La flota se lee de Firestore (si gerencia agrega o cambia un chofer, aparece aquí)
@@ -653,18 +718,34 @@
     let ultimoRucGastoConsultado = "";
     let ultimoRucChoferConsultado = "";
     let fotoFacturaBase64 = "";
+    let programa = programaConDefaults(null);
+    let rankingActual = null;
+    let rankingAnterior = null;
+    let misPremios = [];
+    let unsubPrograma = null;
+    let unsubRanking = null;
+    let unsubRankingAnt = null;
+    let unsubPremios = null;
+
+    document.getElementById("txtRazonEmpresa").textContent = EMPRESA_CONFIG.nombre;
+    document.getElementById("txtRucEmpresa").textContent = EMPRESA_CONFIG.ruc;
+    document.getElementById("txtConfirmaEmpresa").textContent = `${EMPRESA_CONFIG.nombre} (RUC ${EMPRESA_CONFIG.ruc})`;
 
     // Cambio entre pestañas del conductor
-    document.querySelectorAll(".choferTabBtn").forEach(btn => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll(".choferTabBtn").forEach(b => {
-          b.className = "choferTabBtn py-2.5 px-3 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition flex items-center justify-center gap-1.5";
-        });
-        btn.className = "choferTabBtn py-2.5 px-3 rounded-xl text-xs font-extrabold bg-[#082022] text-white shadow-sm transition flex items-center justify-center gap-1.5";
-        document.querySelectorAll(".choferTabPanel").forEach(p => p.classList.add("hidden"));
-        document.getElementById(btn.dataset.choferTab).classList.remove("hidden");
+    function activarTabChofer(id) {
+      document.querySelectorAll(".choferTabBtn").forEach(b => {
+        const activo = b.dataset.choferTab === id;
+        b.className = activo
+          ? "choferTabBtn py-2.5 px-2 rounded-xl text-xs font-extrabold bg-[#082022] text-white shadow-sm transition flex items-center justify-center gap-1.5"
+          : "choferTabBtn py-2.5 px-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition flex items-center justify-center gap-1.5";
       });
+      document.querySelectorAll(".choferTabPanel").forEach(p => p.classList.add("hidden"));
+      document.getElementById(id).classList.remove("hidden");
+    }
+    document.querySelectorAll(".choferTabBtn").forEach(btn => {
+      btn.addEventListener("click", () => activarTabChofer(btn.dataset.choferTab));
     });
+    document.getElementById("btnIrMeta").addEventListener("click", () => activarTabChofer("tabRanking"));
 
     function actualizarEstadoRed() {
       const online = navigator.onLine;
@@ -1423,17 +1504,23 @@
         return;
       }
 
-      cont.innerHTML = propios.slice(0, 10).map(g => `
+      const ESTADO_GASTO = {
+        por_revisar: `<span class="text-[9px] font-extrabold bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded">POR REVISAR</span>`,
+        aprobado: `<span class="text-[9px] font-extrabold bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded">APROBADA ✓</span>`,
+        rechazado: `<span class="text-[9px] font-extrabold bg-rose-100 text-rose-700 px-1.5 py-0.5 rounded">RECHAZADA</span>`
+      };
+      cont.innerHTML = propios.slice(0, 15).map(g => `
         <div class="bg-[#f8fafa] border border-slate-200 rounded-2xl p-3 flex items-center justify-between gap-2.5">
           <div class="space-y-0.5">
-            <div class="flex items-center gap-1.5">
-              <span class="font-extrabold text-[#082022] text-xs">${g.proveedor}</span>
-              ${g.fotoBase64 ? `<span class="text-[9px] font-extrabold bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded">Con Foto ✓</span>` : ''}
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="font-extrabold text-[#082022] text-xs">${esc(g.proveedor)}</span>
+              ${ESTADO_GASTO[estadoGasto(g)] || ''}
             </div>
             <div class="text-[10px] text-slate-600 font-medium">
-              ${g.ruc ? `RUC: ${g.ruc} • ` : ''}Factura: ${g.serie}
+              ${g.ruc ? `RUC: ${esc(g.ruc)} • ` : ''}Factura: ${esc(g.serie)}
             </div>
-            <div class="text-[10px] text-slate-500">${g.tipo} • ${g.fechaTexto || ''}</div>
+            <div class="text-[10px] text-slate-500">${esc(g.tipo)} • ${esc(g.fechaTexto || '')}</div>
+            ${estadoGasto(g) === 'rechazado' ? `<div class="text-[10px] font-bold text-rose-700">Motivo: ${esc(g.motivoRechazo || 'Sin detalle')}. Puedes volver a subirla corregida.</div>` : ''}
           </div>
           <div class="text-right shrink-0">
             <div class="text-sm font-extrabold text-[#082022]">S/ ${Number(g.monto || 0).toFixed(2)}</div>
@@ -1441,6 +1528,108 @@
           </div>
         </div>
       `).join("");
+    }
+
+    // ---- Meta del mes, premios y ranking ----
+    function renderMeta() {
+      if (!unidadActiva) return;
+      const mes = mesClave();
+      const delMes = todosGastos.filter(g => mesDeGasto(g) === mes);
+      const aprobado = r2(delMes.filter(g => estadoGasto(g) === "aprobado").reduce((a, g) => a + Number(g.monto || 0), 0));
+      const porRevisar = r2(delMes.filter(g => estadoGasto(g) === "por_revisar").reduce((a, g) => a + Number(g.monto || 0), 0));
+      const meta = Number(programa.metaMensual) || 0;
+      const falta = Math.max(0, r2(meta - aprobado));
+      const pct = meta > 0 ? Math.min(100, (aprobado / meta) * 100) : 0;
+
+      document.getElementById("lblMesMeta").textContent = `Meta de ${nombreMes(mes)}`;
+      document.getElementById("txtReglaMeta").textContent =
+        `Junta S/ ${meta.toFixed(2)} en facturas de grifo o taller a nombre de la empresa (aprobadas por gerencia) y gana S/ ${Number(programa.premioMonto).toFixed(2)} de combustible gratis.` +
+        (programa.requiereAlDia ? " Para cobrar el premio debes estar al día con tu deuda." : "");
+      document.getElementById("lblMetaAvance").textContent = `S/ ${aprobado.toFixed(2)}`;
+      document.getElementById("lblMetaObjetivo").textContent = `de S/ ${meta.toFixed(2)}`;
+      document.getElementById("barraMeta").style.width = `${pct}%`;
+      document.getElementById("barraMeta").className = `h-full transition-all duration-300 ${falta === 0 ? "bg-emerald-600" : "bg-amber-500"}`;
+      const txtFalta = falta === 0
+        ? `🎉 ¡Meta cumplida! Tu premio se genera al cierre del mes.`
+        : `Te faltan S/ ${falta.toFixed(2)} para tu tanqueo gratis.`;
+      document.getElementById("txtMetaFalta").textContent = txtFalta;
+      const pend = document.getElementById("txtMetaPendiente");
+      pend.textContent = `S/ ${porRevisar.toFixed(2)} más están por revisar en gerencia.`;
+      pend.classList.toggle("hidden", porRevisar <= 0);
+      document.getElementById("txtMetaCorta").textContent = falta === 0
+        ? `🏆 ${nombreMes(mes)}: ¡meta cumplida! (S/ ${aprobado.toFixed(2)})`
+        : `🏆 Meta de ${nombreMes(mes)}: S/ ${aprobado.toFixed(2)} de S/ ${meta.toFixed(2)} — te faltan S/ ${falta.toFixed(2)}`;
+    }
+
+    function renderPremios() {
+      const cont = document.getElementById("listaMisPremios");
+      if (!misPremios.length) { cont.innerHTML = ""; return; }
+      const fmt = ms => ms ? new Date(ms).toLocaleDateString("es-PE") : "";
+      cont.innerHTML = misPremios.map(p => {
+        const est = estadoPremio(p);
+        const base = `Premio de ${esc(nombreMes(p.mes))} • S/ ${Number(p.monto).toFixed(2)} de combustible`;
+        if (est === "disponible") return `
+          <div class="bg-emerald-50 border border-emerald-300 rounded-2xl p-3 text-center space-y-1">
+            <div class="text-[11px] font-bold text-emerald-800">${base}</div>
+            <div class="text-2xl font-extrabold tracking-wider text-[#082022]">${esc(p.codigo)}</div>
+            <div class="text-[10px] text-slate-600">Muestra este código en el grifo aliado. Vence el ${fmt(p.venceMs)}.</div>
+          </div>`;
+        if (est === "retenido") return `
+          <div class="bg-amber-50 border border-amber-300 rounded-2xl p-3 text-[11px] text-amber-900">
+            <b>${base}</b><br>Retenido: tenías deuda pendiente al cierre del mes. Ponte al día y avisa a gerencia para liberarlo.
+          </div>`;
+        if (est === "canjeado") return `
+          <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 text-[11px] text-slate-600">
+            <b>${base}</b><br>Canjeado ✓ ${fmt(p.canjeadoMs)}
+          </div>`;
+        return `
+          <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 text-[11px] text-slate-500">
+            <b>${base}</b><br>Vencido el ${fmt(p.venceMs)}.
+          </div>`;
+      }).join("");
+    }
+
+    function renderRanking() {
+      const cont = document.getElementById("listaRanking");
+      const miPos = document.getElementById("miPosicionRanking");
+      const filas = rankingActual?.filas || [];
+      if (!filas.length) {
+        cont.innerHTML = `<p class="text-center py-3">El ranking se actualiza cuando gerencia emite facturas y aprueba comprobantes.</p>`;
+        miPos.classList.add("hidden");
+      } else {
+        const medalla = i => ["🥇", "🥈", "🥉"][i] || `${i + 1}.`;
+        cont.innerHTML = filas.slice(0, 10).map((f, i) => {
+          const soyYo = unidadActiva && f.unidadId === unidadActiva.id;
+          return `
+            <div class="flex items-center justify-between gap-2 rounded-xl px-3 py-2 border ${soyYo ? "bg-amber-50 border-amber-300" : "bg-[#f8fafa] border-slate-200"}">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-7 text-center font-extrabold text-sm">${medalla(i)}</span>
+                <div class="min-w-0">
+                  <div class="font-extrabold text-[#082022] truncate">${esc(f.chofer)}${soyYo ? " (tú)" : ""}</div>
+                  <div class="text-[10px] text-slate-500">Unidad #${esc(f.numero)} • ${f.viajes} viaje(s) facturado(s)${f.alDia ? "" : " • con deuda vencida"}</div>
+                </div>
+              </div>
+              <span class="font-extrabold text-[#082022] shrink-0">${f.puntos} pts</span>
+            </div>`;
+        }).join("");
+        const idx = unidadActiva ? filas.findIndex(f => f.unidadId === unidadActiva.id) : -1;
+        if (idx >= 0) {
+          const f = filas[idx];
+          miPos.textContent = `Tu posición: ${idx + 1}° de ${filas.length} • ${f.puntos} puntos • ${f.viajes} viaje(s) facturado(s)`;
+          miPos.classList.remove("hidden");
+        } else {
+          miPos.classList.add("hidden");
+        }
+      }
+
+      const box = document.getElementById("boxGanadorAnterior");
+      const g = rankingAnterior?.conductorDelMes;
+      if (g) {
+        box.innerHTML = `🏆 <b>Conductor del mes de ${esc(nombreMes(rankingAnterior.mes))}:</b> ${esc(g.chofer)} (Unidad #${esc(g.numero)}) con ${g.puntos} puntos.`;
+        box.classList.remove("hidden");
+      } else {
+        box.classList.add("hidden");
+      }
     }
 
     document.getElementById("btnIngresar").addEventListener("click", () => {
@@ -1480,12 +1669,39 @@
         });
 
         if (unsubGastos) unsubGastos();
-        unsubGastos = onSnapshot(collection(db, "gastos"), (snap) => {
+        // Solo los comprobantes de esta unidad (no se descargan las fotos de toda la flota)
+        unsubGastos = onSnapshot(query(collection(db, "gastos"), where("unidadId", "==", uId)), (snap) => {
           const arr = [];
           snap.forEach(d => arr.push({ id: d.id, ...d.data() }));
           arr.sort((a, b) => obtenerTimestampMs(b.createdAt) - obtenerTimestampMs(a.createdAt));
           todosGastos = arr;
           renderMisGastos();
+          renderMeta();
+        });
+
+        if (unsubPrograma) unsubPrograma();
+        unsubPrograma = onSnapshot(doc(db, "config", "programa"), (snap) => {
+          programa = programaConDefaults(snap.exists() ? snap.data() : null);
+          renderMeta();
+        });
+
+        if (unsubRanking) unsubRanking();
+        unsubRanking = onSnapshot(doc(db, "rankings", mesClave()), (snap) => {
+          rankingActual = snap.exists() ? snap.data() : null;
+          renderRanking();
+        });
+        if (unsubRankingAnt) unsubRankingAnt();
+        unsubRankingAnt = onSnapshot(doc(db, "rankings", mesAnterior()), (snap) => {
+          rankingAnterior = snap.exists() ? snap.data() : null;
+          renderRanking();
+        });
+
+        if (unsubPremios) unsubPremios();
+        unsubPremios = onSnapshot(query(collection(db, "premios"), where("unidadId", "==", uId)), (snap) => {
+          misPremios = [];
+          snap.forEach(d => misPremios.push({ id: d.id, ...d.data() }));
+          misPremios.sort((a, b) => String(b.mes).localeCompare(String(a.mes)));
+          renderPremios();
         });
 
         if (unsubAbonos) unsubAbonos();
@@ -1518,6 +1734,9 @@
       if (unsubGastos) unsubGastos();
       if (unsubAbonos) unsubAbonos();
       if (unsubMovs) unsubMovs();
+      [unsubPrograma, unsubRanking, unsubRankingAnt, unsubPremios].forEach(f => { if (f) f(); });
+      unsubPrograma = unsubRanking = unsubRankingAnt = unsubPremios = null;
+      misPremios = []; rankingActual = null; rankingAnterior = null;
       unidadActiva = null;
       document.getElementById("panelChofer").classList.add("hidden");
       document.getElementById("loginBox").classList.remove("hidden");
@@ -1618,7 +1837,7 @@
     });
 
     // La regla de los 7 días depende del reloj: se revisa cada minuto
-    setInterval(() => { if (unidadActiva) renderUnidad(unidadActiva); }, 60000);
+    setInterval(() => { if (unidadActiva) { renderUnidad(unidadActiva); renderMeta(); renderPremios(); } }, 60000);
 
     function obtenerCola() {
       return JSON.parse(localStorage.getItem("sh_cola_offline") || "[]");
@@ -1641,20 +1860,42 @@
         // Se quita de la cola cada factura apenas se envía: si la señal se corta a la mitad,
         // las ya enviadas no se vuelven a mandar (evita duplicados).
         const pendientes = [...cola];
+        let duplicadas = 0;
         while (pendientes.length) {
           try {
-            await addDoc(collection(db, "gastos"), { ...pendientes[0], createdAt: serverTimestamp() });
+            await guardarGastoFirestore(pendientes[0]);
           } catch (e) {
-            guardarCola(pendientes);
-            return;
+            if (!e.duplicado) {
+              guardarCola(pendientes);
+              return;
+            }
+            duplicadas++; // ya estaba registrada: se descarta de la cola
           }
           pendientes.shift();
           guardarCola(pendientes);
         }
-        alert("✓ Señal recuperada: Todas tus facturas y fotos guardadas en ruta se enviaron a Gerencia.");
+        actualizarBadgeCola();
+        alert("✓ Señal recuperada: Tus facturas guardadas en ruta se enviaron a Gerencia." +
+          (duplicadas ? ` (${duplicadas} ya estaba(n) registrada(s) y se descartaron.)` : ""));
       }
     }
     document.getElementById("btnSincronizarAhora").addEventListener("click", sincronizarColaOffline);
+
+    // Guarda el comprobante reservando "emisor + número" para que la misma factura no se suba dos veces
+    async function guardarGastoFirestore(registro) {
+      const refComp = doc(db, "comprobantes", claveComprobante(registro.ruc, registro.serie));
+      const refGasto = doc(collection(db, "gastos"));
+      await runTransaction(db, async (tx) => {
+        const s = await tx.get(refComp);
+        if (s.exists()) {
+          const err = new Error(`La factura ${registro.serie} de este establecimiento ya fue registrada antes.`);
+          err.duplicado = true;
+          throw err;
+        }
+        tx.set(refComp, { gastoId: refGasto.id, unidadId: registro.unidadId, createdAt: serverTimestamp() });
+        tx.set(refGasto, { ...registro, createdAt: serverTimestamp() });
+      });
+    }
 
     document.getElementById("btnGuardarGasto").addEventListener("click", async () => {
       if (!unidadActiva) return;
@@ -1664,8 +1905,10 @@
       const ruc = gastoRucInput.value.trim();
       const proveedor = gastoProveedorInput.value.trim();
       const tipo = document.getElementById("gastoTipo").value;
-      const serie = document.getElementById("gastoSerie").value.trim().toUpperCase();
+      const serieTexto = document.getElementById("gastoSerie").value.trim().toUpperCase();
+      const serie = normalizarSerie(serieTexto);
       const monto = parseFloat(document.getElementById("gastoMonto").value);
+      const confirmaEmpresa = document.getElementById("gastoConfirmaEmpresa").checked;
 
       if (!/^\d{11}$/.test(ruc)) {
         errBox.textContent = "Ingresa el RUC válido de 11 dígitos del establecimiento.";
@@ -1677,8 +1920,18 @@
         errBox.classList.remove("hidden");
         return;
       }
+      if (ruc === String(EMPRESA_CONFIG.ruc)) {
+        errBox.textContent = "Ese es el RUC de la empresa. Aquí va el RUC del grifo o taller que te dio la factura.";
+        errBox.classList.remove("hidden");
+        return;
+      }
       if (!serie) {
-        errBox.textContent = "Ingresa el número de serie y correlativo de la factura (Ej. F001-4521).";
+        errBox.textContent = "Ingresa la serie y el número de la factura tal como aparecen (Ej. F001-4521).";
+        errBox.classList.remove("hidden");
+        return;
+      }
+      if (serie.startsWith("B")) {
+        errBox.textContent = "Las series que empiezan con B son boletas y no sirven para el crédito fiscal. Pide factura a nombre de la empresa.";
         errBox.classList.remove("hidden");
         return;
       }
@@ -1689,6 +1942,11 @@
       }
       if (!fotoFacturaBase64) {
         errBox.textContent = "Agrega la foto de la factura antes de enviarla.";
+        errBox.classList.remove("hidden");
+        return;
+      }
+      if (!confirmaEmpresa) {
+        errBox.textContent = `Confirma que la factura está a nombre de ${EMPRESA_CONFIG.nombre} (RUC ${EMPRESA_CONFIG.ruc}).`;
         errBox.classList.remove("hidden");
         return;
       }
@@ -1709,6 +1967,11 @@
         monto,
         igv,
         fotoBase64: fotoFacturaBase64,
+        rucComprador: String(EMPRESA_CONFIG.ruc),
+        confirmaANombreEmpresa: true,
+        estado: "por_revisar",
+        fechaMs: Date.now(),
+        mes: mesClave(),
         fechaTexto: new Date().toLocaleString("es-PE")
       };
 
@@ -1726,9 +1989,10 @@
           }
           alert("✓ Factura y foto guardadas en memoria local (Sin Señal). Se enviarán automáticamente cuando vuelvas a tener internet.");
         } else {
-          await addDoc(collection(db, "gastos"), { ...registroGasto, createdAt: serverTimestamp() });
-          alert("✓ Factura y foto enviadas correctamente a Gerencia y Contabilidad.");
+          await guardarGastoFirestore(registroGasto);
+          alert("✓ Factura enviada. Contará para tu meta cuando gerencia la apruebe.");
         }
+        document.getElementById("gastoConfirmaEmpresa").checked = false;
 
         gastoRucInput.value = "";
         gastoProveedorInput.value = "";
@@ -1743,7 +2007,12 @@
         previewFotoBox.classList.add("hidden");
         dropzoneFoto.classList.remove("hidden");
       } catch (e) {
-        alert("Error al enviar la factura: " + e.message);
+        if (e.duplicado) {
+          errBox.textContent = e.message;
+          errBox.classList.remove("hidden");
+        } else {
+          alert("Error al enviar la factura: " + e.message);
+        }
       } finally {
         btn.disabled = false;
         btn.textContent = "Enviar Factura y Foto a Gerencia";

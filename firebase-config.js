@@ -84,7 +84,14 @@ export const EMPRESA_CONFIG = {
   retencionPorDefecto: 22,       // % que se queda la S.A.C. de cada viaje
   limiteDeudaBloqueo: 100,       // tope de seguridad (S/)
   diasMaximoDeuda: 7,            // cada retención debe pagarse dentro de estos días
-  horasAlertaVerificacion: 48    // alerta a gerencia por pagos a la S.A.C. sin verificar
+  horasAlertaVerificacion: 48,   // alerta a gerencia por pagos a la S.A.C. sin verificar
+  // Programa de metas (valores iniciales; gerencia los cambia desde su panel → config/programa)
+  programa: {
+    metaMensual: 1500,           // S/ en facturas de grifo/taller aprobadas en el mes
+    premioMonto: 150,            // S/ de combustible gratis en el grifo aliado
+    requiereAlDia: true,         // si está bloqueado al cierre, el premio queda retenido
+    diasVencePremio: 30          // días para canjear el premio desde que está disponible
+  }
 };
 
 export const isFirebaseConfigured = !firebaseConfig.apiKey.includes("PEGA_AQUI");
@@ -233,6 +240,61 @@ export function linkWhatsapp(numero, texto) {
   const tel = String(numero || "").replace(/\D/g, "");
   const n = tel.length === 9 ? "51" + tel : tel;
   return `https://wa.me/${n}?text=${encodeURIComponent(texto)}`;
+}
+
+// ============================================================================
+// METAS, PREMIOS Y RANKING
+// ============================================================================
+const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto",
+  "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+
+// "2026-12" a partir de una fecha en ms (hora local)
+export function mesClave(ms = Date.now()) {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+export function mesAnterior(clave = mesClave()) {
+  const [y, m] = clave.split("-").map(Number);
+  return mesClave(new Date(y, m - 2, 15).getTime());
+}
+export function nombreMes(clave) {
+  const [y, m] = String(clave || "").split("-").map(Number);
+  return MESES[m - 1] ? `${MESES[m - 1]} ${y}` : clave;
+}
+
+// Serie y número de factura: "f001-00004521" → "F001-4521". Devuelve "" si no es válido.
+export function normalizarSerie(serie) {
+  const s = String(serie || "").toUpperCase().replace(/\s+/g, "");
+  const m = s.match(/^([A-Z0-9]{4})-?0*(\d{1,8})$/);
+  return m ? `${m[1]}-${m[2]}` : "";
+}
+// Llave única de un comprobante (mismo emisor + mismo número = misma factura)
+export function claveComprobante(rucEmisor, serie) {
+  return `${String(rucEmisor || "").replace(/\D/g, "")}_${normalizarSerie(serie)}`;
+}
+
+// Escapa texto escrito por usuarios antes de meterlo en HTML
+export function esc(v) {
+  return String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+// Estado de un gasto (los antiguos sin estado cuentan como "por revisar")
+export function estadoGasto(g) {
+  return g.estado || "por_revisar";
+}
+export function mesDeGasto(g) {
+  return g.mes || mesClave(g.fechaMs || tsMs(g.createdAt) || Date.now());
+}
+
+// Combina la configuración guardada por gerencia con los valores iniciales
+export function programaConDefaults(data) {
+  return { ...EMPRESA_CONFIG.programa, ...(data || {}) };
+}
+
+// Estado visible de un premio (el vencimiento se calcula, no se guarda)
+export function estadoPremio(p, ahora = Date.now()) {
+  if (p.estado === "disponible" && p.venceMs && ahora > p.venceMs) return "vencido";
+  return p.estado;
 }
 
 // Código de ticket corto y difícil de repetir: SH-7K3P9Q

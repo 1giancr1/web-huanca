@@ -114,7 +114,7 @@
     </header>
 
     <!-- Navegación Principal por Pestañas -->
-    <nav class="grid grid-cols-2 md:grid-cols-4 gap-2 bg-white p-1.5 rounded-2xl border border-slate-200/90 shadow-sm">
+    <nav class="grid grid-cols-2 md:grid-cols-5 gap-2 bg-white p-1.5 rounded-2xl border border-slate-200/90 shadow-sm">
       <button data-tab="tabCentral" class="tabBtn py-2.5 px-3 rounded-xl text-xs font-extrabold bg-[#082022] text-white shadow-xs transition">
         1. Central En Vivo
       </button>
@@ -126,6 +126,9 @@
       </button>
       <button data-tab="tabQr" class="tabBtn py-2.5 px-3 rounded-xl text-xs font-bold text-slate-600 hover:bg-[#f4f7f7] transition">
         4. Tarjetas QR (20)
+      </button>
+      <button data-tab="tabMetas" class="tabBtn py-2.5 px-3 rounded-xl text-xs font-bold text-slate-600 hover:bg-[#f4f7f7] transition">
+        5. Metas y Ranking 🏆
       </button>
     </nav>
 
@@ -220,7 +223,7 @@
           <span id="kpiIgvVentas" class="text-xs text-slate-500 font-medium">IGV Cobrado: S/ 0.00</span>
         </div>
         <div class="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs">
-          <span class="text-[11px] text-slate-500 font-bold uppercase">Facturas Grifo/Taller</span>
+          <span class="text-[11px] text-slate-500 font-bold uppercase">Facturas Grifo/Taller (aprobadas)</span>
           <div id="kpiCompras" class="text-xl font-extrabold text-emerald-700 mt-1">S/ 0.00</div>
           <span id="kpiIgvCompras" class="text-xs text-emerald-700 font-semibold">Crédito Fiscal: S/ 0.00</span>
         </div>
@@ -258,6 +261,90 @@
         </button>
       </div>
       <div id="gridQrs" class="grid grid-cols-2 sm:grid-cols-4 gap-4"></div>
+    </div>
+
+    <!-- ==================================================================== -->
+    <!-- PESTAÑA 5: METAS, PREMIOS Y RANKING DE CONDUCTORES                   -->
+    <!-- ==================================================================== -->
+    <div id="tabMetas" class="tabPanel hidden space-y-5">
+
+      <!-- Reglas del programa -->
+      <div class="bg-white border border-slate-200/90 rounded-3xl p-5 shadow-sm space-y-3">
+        <div>
+          <h2 class="text-sm font-extrabold text-[#082022] uppercase tracking-wide">Reglas de la meta mensual</h2>
+          <p class="text-xs text-slate-500">Cuentan solo las facturas de grifo/taller a nombre de la empresa que tú apruebas en la pestaña 3.</p>
+        </div>
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+          <label class="space-y-1">
+            <span class="block text-[11px] font-bold uppercase text-slate-600">Meta mensual (S/)</span>
+            <input id="cfgMeta" type="number" min="1" step="1" class="w-full rounded-xl bg-[#f8fafa] border border-slate-300 px-3 py-2.5 font-extrabold text-[#082022]" />
+          </label>
+          <label class="space-y-1">
+            <span class="block text-[11px] font-bold uppercase text-slate-600">Premio (S/ combustible)</span>
+            <input id="cfgPremio" type="number" min="1" step="1" class="w-full rounded-xl bg-[#f8fafa] border border-slate-300 px-3 py-2.5 font-extrabold text-[#082022]" />
+          </label>
+          <label class="space-y-1">
+            <span class="block text-[11px] font-bold uppercase text-slate-600">Días para canjear</span>
+            <input id="cfgDias" type="number" min="1" step="1" class="w-full rounded-xl bg-[#f8fafa] border border-slate-300 px-3 py-2.5 font-extrabold text-[#082022]" />
+          </label>
+          <label class="flex items-center gap-2 pt-5 font-bold text-[#082022]">
+            <input id="cfgAlDia" type="checkbox" class="w-4 h-4 accent-[#082022]" />
+            Exigir estar al día para cobrar
+          </label>
+        </div>
+        <div class="flex flex-wrap items-center gap-3">
+          <button id="btnGuardarPrograma" type="button" class="bg-[#082022] hover:bg-[#0e3336] text-white font-extrabold px-4 py-2.5 rounded-xl text-xs">Guardar reglas</button>
+          <span id="cfgMsg" class="text-[11px] font-bold text-emerald-700"></span>
+          <span id="cfgRentabilidad" class="text-[11px] text-slate-500"></span>
+        </div>
+      </div>
+
+      <!-- Ranking del mes -->
+      <div class="bg-white border border-slate-200/90 rounded-3xl p-5 shadow-sm space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-sm font-extrabold text-[#082022] uppercase tracking-wide">Ranking de conductores</h2>
+            <p class="text-xs text-slate-500">Puntos: 1 por cada S/ 10 en viajes facturados (emitidos) + 1 por cada S/ 10 en facturas de grifo/taller aprobadas. Para ser "Conductor del mes" hay que estar al día.</p>
+          </div>
+          <input id="mesRanking" type="month" class="rounded-xl bg-[#f8fafa] border border-slate-300 px-3 py-2 text-xs font-bold text-[#082022]" />
+        </div>
+
+        <div id="destacadosRanking" class="grid md:grid-cols-3 gap-3 text-xs"></div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-[#f4f7f7] text-[#082022] uppercase text-[11px] font-extrabold">
+              <tr>
+                <th class="p-3 rounded-l-xl">#</th>
+                <th class="p-3">Conductor</th>
+                <th class="p-3 text-right">Viajes</th>
+                <th class="p-3 text-right">Facturado viajes</th>
+                <th class="p-3">Grifo/Taller aprobado (meta)</th>
+                <th class="p-3 text-right">Puntos</th>
+                <th class="p-3 rounded-r-xl">Estado</th>
+              </tr>
+            </thead>
+            <tbody id="tablaRankingBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3 pt-1">
+          <button id="btnGenerarPremios" type="button" class="bg-amber-500 hover:bg-amber-400 text-[#082022] font-extrabold px-4 py-2.5 rounded-xl text-xs">Generar premios del mes seleccionado</button>
+          <span id="premiosMsg" class="text-[11px] font-bold text-slate-600">Hazlo cuando el mes termine y hayas revisado todos los comprobantes.</span>
+        </div>
+      </div>
+
+      <!-- Premios -->
+      <div class="bg-white border border-slate-200/90 rounded-3xl p-5 shadow-sm space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-extrabold text-[#082022] uppercase tracking-wide">Premios generados</h2>
+          <span id="badgePremios" class="text-xs font-extrabold bg-[#082022] text-[#c5b496] px-2.5 py-0.5 rounded-full">0</span>
+        </div>
+        <p class="text-[11px] text-slate-500">El chofer muestra el código en el grifo aliado. Márcalo como canjeado cuando el grifo te cobre (la factura del grifo debe salir a nombre de la empresa).</p>
+        <div id="listaPremios" class="space-y-2 text-xs">
+          <p class="text-slate-500">Todavía no hay premios.</p>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -407,7 +494,9 @@
       db, collection, doc, updateDoc, onSnapshot, query, orderBy, runTransaction,
       isFirebaseConfigured, EMPRESA_CONFIG, FLOTA_INICIAL, asegurarFlotaInicial, estaBloqueada,
       estadoBloqueo, textoSaldo, escribirMovimientoTx, refOperacion, normalizarOperacion,
-      linkWhatsapp, tsMs, r2
+      linkWhatsapp, tsMs, r2, setDoc, getDoc, generarTicket, DIA_MS,
+      mesClave, mesAnterior, nombreMes, claveComprobante, estadoGasto, mesDeGasto,
+      programaConDefaults, estadoPremio, esc
     } from "./firebase-config.js";
 
     let solicitudes = [];
@@ -417,6 +506,8 @@
     let movimientos = [];
     let unidades = [...FLOTA_INICIAL];
     let filtroSolicitudes = "todas";
+    let programa = programaConDefaults(null);
+    let premios = [];
 
     // Las funciones nuevas (saldos, abonos, verificación de pagos) necesitan Firebase
     function requiereFirebase() {
@@ -477,6 +568,7 @@
         if (arr.length) unidades = arr;
         renderFlota();
         renderRetornos(); // la lista de unidades disponibles para retorno depende de la deuda actual
+        actualizarRanking();
       });
 
       onSnapshot(query(collection(db, "solicitudes"), orderBy("createdAt", "desc")), (snap) => {
@@ -484,6 +576,20 @@
         snap.forEach(d => solicitudes.push({ id: d.id, ...d.data() }));
         renderSolicitudes();
         recalcularFinanzas();
+        actualizarRanking();
+      });
+
+      onSnapshot(doc(db, "config", "programa"), (snap) => {
+        programa = programaConDefaults(snap.exists() ? snap.data() : null);
+        pintarFormPrograma();
+        actualizarRanking();
+      });
+
+      onSnapshot(collection(db, "premios"), (snap) => {
+        premios = [];
+        snap.forEach(d => premios.push({ id: d.id, ...d.data() }));
+        premios.sort((a, b) => String(b.mes).localeCompare(String(a.mes)) || String(a.unidadNumero).localeCompare(String(b.unidadNumero)));
+        renderPremios();
       });
 
       onSnapshot(query(collection(db, "retornos"), orderBy("createdAt", "desc")), (snap) => {
@@ -497,6 +603,7 @@
         snap.forEach(d => gastos.push({ id: d.id, ...d.data() }));
         renderGastos();
         recalcularFinanzas();
+        actualizarRanking();
       });
 
       onSnapshot(collection(db, "abonos"), (snap) => {
@@ -514,7 +621,7 @@
       });
 
       // La regla de 7 días depende del reloj: se revisa cada minuto aunque no cambien los datos
-      setInterval(() => { renderFlota(); renderRetornos(); renderSolicitudes(); }, 60000);
+      setInterval(() => { renderFlota(); renderRetornos(); renderSolicitudes(); actualizarRanking(); renderPremios(); }, 60000);
     }
 
     function cargarDesdeLocalStorage() {
@@ -1115,11 +1222,31 @@
         cont.innerHTML = `<p class="text-slate-500">Aún no se han registrado facturas de combustible o taller.</p>`;
         return;
       }
-      cont.innerHTML = gastos.map(g => `
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3.5 rounded-2xl bg-[#f8fafa] border border-slate-200/90">
-          <div>
-            <span class="font-extrabold text-[#082022]">Unidad #${g.unidadNumero} (${g.chofer})</span> — <span class="text-slate-700 font-medium">${g.tipo}: ${g.proveedor}</span>
-            <div class="text-[11px] text-slate-500 mt-0.5">${g.ruc ? `RUC: <b>${g.ruc}</b> • ` : ''}Factura: <b>${g.serie}</b> • Fecha: ${g.fechaTexto}</div>
+      const ETQ = {
+        por_revisar: `<span class="text-[10px] font-extrabold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">POR REVISAR</span>`,
+        aprobado: `<span class="text-[10px] font-extrabold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">APROBADA</span>`,
+        rechazado: `<span class="text-[10px] font-extrabold bg-rose-100 text-rose-700 px-2 py-0.5 rounded-full">RECHAZADA</span>`
+      };
+      // Primero las que faltan revisar
+      const orden = { por_revisar: 0, aprobado: 1, rechazado: 2 };
+      const lista = [...gastos].sort((a, b) => orden[estadoGasto(a)] - orden[estadoGasto(b)]);
+      cont.innerHTML = lista.map(g => {
+        const est = estadoGasto(g);
+        return `
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3.5 rounded-2xl bg-[#f8fafa] border ${est === 'por_revisar' ? 'border-amber-300' : 'border-slate-200/90'}">
+          <div class="space-y-0.5">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="font-extrabold text-[#082022]">Unidad #${esc(g.unidadNumero)} (${esc(g.chofer)})</span> — <span class="text-slate-700 font-medium">${esc(g.tipo)}: ${esc(g.proveedor)}</span> ${ETQ[est] || ''}
+            </div>
+            <div class="text-[11px] text-slate-500">${g.ruc ? `RUC emisor: <b>${esc(g.ruc)}</b> • ` : ''}Factura: <b>${esc(g.serie)}</b> • Fecha: ${esc(g.fechaTexto)} • Mes: ${esc(nombreMes(mesDeGasto(g)))}</div>
+            ${est === 'por_revisar' ? `<div class="text-[11px] text-amber-800 font-semibold">Revisa en la foto que diga RUC comprador ${esc(EMPRESA_CONFIG.ruc)}, que sea factura y que el monto coincida.</div>` : ''}
+            ${est === 'rechazado' ? `<div class="text-[11px] text-rose-700 font-semibold">Motivo: ${esc(g.motivoRechazo || '')}</div>` : ''}
+            ${est === 'por_revisar' ? `
+              <div class="flex flex-wrap items-center gap-1.5 pt-1">
+                <button onclick="window.aprobarGasto('${g.id}')" type="button" class="bg-emerald-700 hover:bg-emerald-600 text-white font-bold px-3 py-1.5 rounded-lg text-[11px]">Aprobar</button>
+                <input id="motivoGas-${g.id}" type="text" placeholder="Motivo si rechazas" class="rounded-lg border border-slate-300 px-2 py-1.5 text-[11px] w-44" />
+                <button onclick="window.rechazarGasto('${g.id}')" type="button" class="bg-rose-600 hover:bg-rose-500 text-white font-bold px-3 py-1.5 rounded-lg text-[11px]">Rechazar</button>
+              </div>` : ''}
           </div>
           <div class="flex items-center justify-between sm:justify-end gap-3">
             ${g.fotoBase64 ? `<button onclick="window.verFotoGasto('${g.id}')" type="button" class="bg-[#082022] hover:bg-[#0e3336] text-white font-bold px-3 py-1.5 rounded-xl text-[11px] transition">Ver Foto</button>` : ''}
@@ -1128,9 +1255,36 @@
               <div class="text-[11px] font-bold text-emerald-700">IGV Crédito: S/ ${Number(g.igv).toFixed(2)}</div>
             </div>
           </div>
-        </div>
-      `).join("");
+        </div>`;
+      }).join("");
     }
+
+    window.aprobarGasto = async (id) => {
+      if (!requiereFirebase()) return;
+      try {
+        await updateDoc(doc(db, "gastos", id), { estado: "aprobado", revisadoEn: Date.now() });
+      } catch (e) {
+        alert("No se pudo aprobar: " + e.message);
+      }
+    };
+
+    window.rechazarGasto = async (id) => {
+      if (!requiereFirebase()) return;
+      const motivo = (document.getElementById("motivoGas-" + id)?.value || "").trim() || "La factura no está a nombre de la empresa o no se lee bien.";
+      try {
+        await runTransaction(db, async (tx) => {
+          const ref = doc(db, "gastos", id);
+          const s = await tx.get(ref);
+          if (!s.exists()) throw new Error("El comprobante ya no existe.");
+          const g = s.data();
+          tx.update(ref, { estado: "rechazado", motivoRechazo: motivo, revisadoEn: Date.now() });
+          // Se libera el número para que el chofer pueda subirla corregida
+          if (g.ruc && g.serie) tx.delete(doc(db, "comprobantes", claveComprobante(g.ruc, g.serie)));
+        });
+      } catch (e) {
+        alert("No se pudo rechazar: " + e.message);
+      }
+    };
 
     window.verFotoGasto = (id) => {
       const g = gastos.find(x => x.id === id);
@@ -1150,7 +1304,8 @@
       const baseVentas = totalVentas / 1.18;
       const igvVentas = totalVentas - baseVentas;
 
-      const totalCompras = gastos.reduce((acc, g) => acc + Number(g.monto || 0), 0);
+      // Crédito fiscal: solo comprobantes aprobados por gerencia
+      const totalCompras = gastos.filter(g => estadoGasto(g) === "aprobado").reduce((acc, g) => acc + Number(g.monto || 0), 0);
       const igvCompras = totalCompras - (totalCompras / 1.18);
 
       const diffIgv = igvVentas - igvCompras;
@@ -1200,6 +1355,296 @@
       a.download = `Reporte_SUNAT_SenorDeHuanca_${new Date().toISOString().slice(0, 10)}.csv`;
       a.click();
     });
+
+    // =========================================================================
+    // METAS, RANKING Y PREMIOS
+    // =========================================================================
+    const inputMesRanking = document.getElementById("mesRanking");
+    inputMesRanking.value = mesClave();
+    inputMesRanking.addEventListener("change", () => { confirmarGeneracion = null; renderRanking(); });
+
+    const esDeUnidad = (x, u) => x.unidadId === u.id || (!x.unidadId && x.unidadNumero === u.numero);
+
+    function calcularRanking(mes) {
+      const filas = unidades.map(u => {
+        const emitidas = solicitudes.filter(s => s.estado === "emitida" && esDeUnidad(s, u) &&
+          mesClave(s.emitidaEn || tsMs(s.createdAt)) === mes);
+        const ventas = r2(emitidas.reduce((a, s) => a + Number(s.monto || 0), 0));
+        const gastosAprob = r2(gastos.filter(g => esDeUnidad(g, u) && estadoGasto(g) === "aprobado" && mesDeGasto(g) === mes)
+          .reduce((a, g) => a + Number(g.monto || 0), 0));
+        const gastosPend = r2(gastos.filter(g => esDeUnidad(g, u) && estadoGasto(g) === "por_revisar" && mesDeGasto(g) === mes)
+          .reduce((a, g) => a + Number(g.monto || 0), 0));
+        return {
+          unidadId: u.id, numero: u.numero, chofer: u.chofer,
+          viajes: emitidas.length, ventas, gastosAprob, gastosPend,
+          puntos: Math.floor(ventas / 10) + Math.floor(gastosAprob / 10),
+          alDia: !estaBloqueada(u)
+        };
+      });
+      filas.sort((a, b) => b.puntos - a.puntos || b.viajes - a.viajes || String(a.numero).localeCompare(String(b.numero)));
+      return filas;
+    }
+
+    const conductorDelMes = filas => filas.find(f => f.alDia && f.puntos > 0) || null;
+
+    function renderRanking() {
+      const mes = inputMesRanking.value || mesClave();
+      const filas = calcularRanking(mes);
+      const meta = Number(programa.metaMensual) || 0;
+      const ganador = conductorDelMes(filas);
+      const masViajes = [...filas].sort((a, b) => b.viajes - a.viajes)[0];
+      const masGrifo = [...filas].sort((a, b) => b.gastosAprob - a.gastosAprob)[0];
+      const card = (titulo, f, detalle) => `
+        <div class="rounded-2xl p-4 border ${titulo.includes("Conductor") ? "bg-[#082022] text-white border-[#194347]" : "bg-amber-50 border-amber-200"}">
+          <div class="text-[10px] font-extrabold uppercase tracking-wider ${titulo.includes("Conductor") ? "text-[#c5b496]" : "text-amber-800"}">${titulo}</div>
+          ${f ? `<div class="text-sm font-extrabold mt-1">${esc(f.chofer)}</div>
+                 <div class="text-[11px] ${titulo.includes("Conductor") ? "text-slate-300" : "text-slate-600"}">Unidad #${esc(f.numero)} • ${detalle(f)}</div>`
+              : `<div class="text-[11px] mt-1 opacity-70">Aún sin datos este mes</div>`}
+        </div>`;
+      document.getElementById("destacadosRanking").innerHTML =
+        card("🏆 Conductor del mes", ganador, f => `${f.puntos} puntos`) +
+        card("🚕 Más viajes facturados", masViajes?.viajes ? masViajes : null, f => `${f.viajes} viajes • S/ ${f.ventas.toFixed(2)}`) +
+        card("⛽ Más facturas de grifo/taller", masGrifo?.gastosAprob ? masGrifo : null, f => `S/ ${f.gastosAprob.toFixed(2)} aprobados`);
+
+      const medalla = i => ["🥇", "🥈", "🥉"][i] || `${i + 1}`;
+      document.getElementById("tablaRankingBody").innerHTML = filas.map((f, i) => {
+        const pct = meta > 0 ? Math.min(100, (f.gastosAprob / meta) * 100) : 0;
+        const cumple = meta > 0 && f.gastosAprob >= meta;
+        return `
+          <tr class="${ganador && f.unidadId === ganador.unidadId ? "bg-amber-50/60" : ""}">
+            <td class="p-3 font-extrabold">${medalla(i)}</td>
+            <td class="p-3"><div class="font-extrabold text-[#082022]">${esc(f.chofer)}</div><div class="text-[10px] text-slate-500">Unidad #${esc(f.numero)}</div></td>
+            <td class="p-3 text-right font-bold">${f.viajes}</td>
+            <td class="p-3 text-right font-bold">S/ ${f.ventas.toFixed(2)}</td>
+            <td class="p-3 min-w-[180px]">
+              <div class="flex justify-between text-[10px] font-bold"><span>S/ ${f.gastosAprob.toFixed(2)} / ${meta.toFixed(0)}</span><span class="${cumple ? "text-emerald-700" : "text-slate-500"}">${cumple ? "✓ Meta" : pct.toFixed(0) + "%"}</span></div>
+              <div class="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden mt-1"><div class="h-full ${cumple ? "bg-emerald-600" : "bg-amber-500"}" style="width:${pct}%"></div></div>
+              ${f.gastosPend > 0 ? `<div class="text-[10px] text-amber-700 font-semibold mt-0.5">+ S/ ${f.gastosPend.toFixed(2)} por revisar</div>` : ""}
+            </td>
+            <td class="p-3 text-right font-extrabold text-[#082022]">${f.puntos}</td>
+            <td class="p-3">${f.alDia
+              ? `<span class="text-[10px] font-extrabold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">AL DÍA</span>`
+              : `<span class="text-[10px] font-extrabold bg-rose-100 text-rose-700 px-2 py-0.5 rounded-full">BLOQUEADO</span>`}</td>
+          </tr>`;
+      }).join("");
+    }
+
+    // El ranking se publica en rankings/{mes} para que los choferes lo vean sin descargar todos los datos
+    const ultimoPublicado = {};
+    const mesCerrado = {};
+    let timerRanking = null;
+    function actualizarRanking() {
+      renderRanking();
+      if (!(isFirebaseConfigured && db)) return;
+      clearTimeout(timerRanking);
+      timerRanking = setTimeout(publicarRankings, 2000);
+    }
+
+    function payloadRanking(mes) {
+      const filas = calcularRanking(mes);
+      const g = conductorDelMes(filas);
+      return {
+        mes,
+        metaMensual: Number(programa.metaMensual) || 0,
+        premioMonto: Number(programa.premioMonto) || 0,
+        // Los choferes ven puntos y viajes, no los montos de los demás
+        filas: filas.map(f => ({ unidadId: f.unidadId, numero: f.numero, chofer: f.chofer, viajes: f.viajes, puntos: f.puntos, alDia: f.alDia })),
+        conductorDelMes: g ? { unidadId: g.unidadId, numero: g.numero, chofer: g.chofer, puntos: g.puntos } : null
+      };
+    }
+
+    async function publicarRankings() {
+      for (const mes of [mesClave(), mesAnterior()]) {
+        try {
+          if (mesCerrado[mes] === undefined) {
+            const s = await getDoc(doc(db, "rankings", mes));
+            mesCerrado[mes] = s.exists() && !!s.data().cerrado;
+          }
+          if (mesCerrado[mes]) continue; // un mes cerrado ya no cambia
+          const p = payloadRanking(mes);
+          const clave = JSON.stringify(p);
+          if (ultimoPublicado[mes] === clave) continue;
+          await setDoc(doc(db, "rankings", mes), { ...p, actualizadoMs: Date.now() });
+          ultimoPublicado[mes] = clave;
+        } catch (e) {
+          console.warn("No se pudo publicar el ranking", mes, e);
+        }
+      }
+    }
+
+    // ---- Reglas del programa ----
+    function pintarFormPrograma() {
+      const set = (id, v) => { const el = document.getElementById(id); if (document.activeElement !== el) el.value = v; };
+      set("cfgMeta", programa.metaMensual);
+      set("cfgPremio", programa.premioMonto);
+      set("cfgDias", programa.diasVencePremio);
+      document.getElementById("cfgAlDia").checked = !!programa.requiereAlDia;
+      pintarRentabilidad();
+    }
+    function pintarRentabilidad() {
+      const meta = parseFloat(document.getElementById("cfgMeta").value) || 0;
+      const premio = parseFloat(document.getElementById("cfgPremio").value) || 0;
+      const igvRecuperado = meta - meta / 1.18;
+      const costoPremio = premio / 1.18; // el IGV del premio también se recupera con su factura
+      const neto = igvRecuperado - costoPremio;
+      document.getElementById("cfgRentabilidad").innerHTML =
+        `Por cada chofer que cumple: recuperas S/ ${igvRecuperado.toFixed(2)} de IGV, el premio cuesta S/ ${costoPremio.toFixed(2)} sin IGV → ` +
+        `<b class="${neto >= 0 ? "text-emerald-700" : "text-rose-600"}">${neto >= 0 ? "ganancia" : "pérdida"} neta ≈ S/ ${Math.abs(neto).toFixed(2)}</b>`;
+    }
+    ["cfgMeta", "cfgPremio"].forEach(id => document.getElementById(id).addEventListener("input", pintarRentabilidad));
+    pintarFormPrograma();
+
+    document.getElementById("btnGuardarPrograma").addEventListener("click", async () => {
+      if (!requiereFirebase()) return;
+      const msg = document.getElementById("cfgMsg");
+      const metaMensual = parseFloat(document.getElementById("cfgMeta").value);
+      const premioMonto = parseFloat(document.getElementById("cfgPremio").value);
+      const diasVencePremio = parseInt(document.getElementById("cfgDias").value, 10);
+      if (!(metaMensual > 0) || !(premioMonto > 0) || !(diasVencePremio > 0)) {
+        msg.className = "text-[11px] font-bold text-rose-600";
+        msg.textContent = "Ingresa valores mayores a 0.";
+        return;
+      }
+      try {
+        await setDoc(doc(db, "config", "programa"), {
+          metaMensual: r2(metaMensual), premioMonto: r2(premioMonto), diasVencePremio,
+          requiereAlDia: document.getElementById("cfgAlDia").checked, actualizadoMs: Date.now()
+        }, { merge: true });
+        msg.className = "text-[11px] font-bold text-emerald-700";
+        msg.textContent = "✓ Reglas guardadas. Los choferes ya las ven.";
+      } catch (e) {
+        msg.className = "text-[11px] font-bold text-rose-600";
+        msg.textContent = "No se pudo guardar: " + e.message;
+      }
+    });
+
+    // ---- Generar premios (idempotente: un premio por unidad y mes) ----
+    let confirmarGeneracion = null;
+    let generando = false;
+    document.getElementById("btnGenerarPremios").addEventListener("click", async () => {
+      if (!requiereFirebase() || generando) return;
+      const mes = inputMesRanking.value || mesClave();
+      const msg = document.getElementById("premiosMsg");
+      const filas = calcularRanking(mes);
+      const meta = Number(programa.metaMensual) || 0;
+
+      const avisos = [];
+      if (mes === mesClave()) avisos.push(`${nombreMes(mes)} aún no termina`);
+      if (mes > mesClave()) { msg.textContent = "Ese mes todavía no empieza."; return; }
+      const pendientes = filas.reduce((a, f) => a + (f.gastosPend > 0 ? 1 : 0), 0);
+      if (pendientes) avisos.push(`hay comprobantes por revisar en ${pendientes} unidad(es)`);
+      if (avisos.length && confirmarGeneracion !== mes) {
+        confirmarGeneracion = mes;
+        msg.className = "text-[11px] font-bold text-amber-700";
+        msg.textContent = `Ojo: ${avisos.join(" y ")}. Pulsa otra vez para generar de todas formas.`;
+        return;
+      }
+      confirmarGeneracion = null;
+
+      const ganadores = filas.filter(f => meta > 0 && f.gastosAprob >= meta);
+      generando = true;
+      let creados = 0, existentes = 0, retenidos = 0;
+      try {
+        for (const f of ganadores) {
+          const ref = doc(db, "premios", `${mes}_${f.unidadId}`);
+          const r = await runTransaction(db, async (tx) => {
+            const s = await tx.get(ref);
+            if (s.exists()) return "existe";
+            const retener = programa.requiereAlDia && !f.alDia;
+            tx.set(ref, {
+              unidadId: f.unidadId, unidadNumero: f.numero, chofer: f.chofer, mes,
+              monto: Number(programa.premioMonto) || 0, totalFacturas: f.gastosAprob,
+              codigo: generarTicket("PR"),
+              estado: retener ? "retenido" : "disponible",
+              venceMs: retener ? null : Date.now() + (Number(programa.diasVencePremio) || 30) * DIA_MS,
+              createdAt: Date.now()
+            });
+            return retener ? "retenido" : "creado";
+          });
+          if (r === "existe") existentes++; else { creados++; if (r === "retenido") retenidos++; }
+        }
+        // Se congela el ranking de ese mes (el conductor del mes ya no cambia)
+        await setDoc(doc(db, "rankings", mes), { ...payloadRanking(mes), cerrado: true, cerradoMs: Date.now(), actualizadoMs: Date.now() });
+        mesCerrado[mes] = true;
+        msg.className = "text-[11px] font-bold text-emerald-700";
+        msg.textContent = ganadores.length
+          ? `✓ ${creados} premio(s) nuevo(s)${retenidos ? ` (${retenidos} retenido(s) por deuda)` : ""}${existentes ? `, ${existentes} ya existía(n)` : ""}. Ranking de ${nombreMes(mes)} cerrado.`
+          : `Nadie llegó a la meta en ${nombreMes(mes)}. Ranking cerrado.`;
+      } catch (e) {
+        msg.className = "text-[11px] font-bold text-rose-600";
+        msg.textContent = "Error al generar premios: " + e.message;
+      } finally {
+        generando = false;
+      }
+    });
+
+    function renderPremios() {
+      const cont = document.getElementById("listaPremios");
+      document.getElementById("badgePremios").textContent = premios.length;
+      if (!premios.length) { cont.innerHTML = `<p class="text-slate-500">Todavía no hay premios.</p>`; return; }
+      const fmt = ms => ms ? new Date(ms).toLocaleDateString("es-PE") : "—";
+      const ETQ = {
+        disponible: "bg-emerald-100 text-emerald-800", retenido: "bg-amber-100 text-amber-800",
+        canjeado: "bg-slate-200 text-slate-700", vencido: "bg-rose-100 text-rose-700"
+      };
+      cont.innerHTML = premios.map(p => {
+        const est = estadoPremio(p);
+        const u = unidades.find(x => x.id === p.unidadId);
+        const bloqueado = u ? estaBloqueada(u) : false;
+        let accion = "";
+        if (est === "disponible") accion = `<button onclick="window.canjearPremio('${p.id}')" type="button" class="bg-[#082022] hover:bg-[#0e3336] text-white font-bold px-3 py-1.5 rounded-lg text-[11px]">Marcar canjeado</button>`;
+        if (est === "retenido") accion = bloqueado
+          ? `<span class="text-[11px] font-semibold text-amber-700">Sigue con deuda: no se puede liberar</span>`
+          : `<button onclick="window.liberarPremio('${p.id}')" type="button" class="bg-emerald-700 hover:bg-emerald-600 text-white font-bold px-3 py-1.5 rounded-lg text-[11px]">Liberar premio</button>`;
+        return `
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-2xl bg-[#f8fafa] border border-slate-200">
+            <div>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="font-extrabold text-[#082022]">${esc(p.codigo)}</span>
+                <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full ${ETQ[est] || ""}">${est.toUpperCase()}</span>
+              </div>
+              <div class="text-[11px] text-slate-600">Unidad #${esc(p.unidadNumero)} • ${esc(p.chofer)} • ${esc(nombreMes(p.mes))} • S/ ${Number(p.monto).toFixed(2)} (facturó S/ ${Number(p.totalFacturas || 0).toFixed(2)})</div>
+              <div class="text-[10px] text-slate-400">Vence: ${fmt(p.venceMs)}${p.canjeadoMs ? " • Canjeado: " + fmt(p.canjeadoMs) : ""}</div>
+            </div>
+            <div class="shrink-0">${accion}</div>
+          </div>`;
+      }).join("");
+    }
+
+    window.liberarPremio = async (id) => {
+      if (!requiereFirebase()) return;
+      try {
+        await runTransaction(db, async (tx) => {
+          const ref = doc(db, "premios", id);
+          const s = await tx.get(ref);
+          if (!s.exists()) throw new Error("El premio no existe.");
+          const p = s.data();
+          if (p.estado !== "retenido") return;
+          const uSnap = await tx.get(doc(db, "unidades", p.unidadId));
+          if (uSnap.exists() && estaBloqueada(uSnap.data())) throw new Error("El chofer sigue con deuda bloqueante.");
+          tx.update(ref, { estado: "disponible", liberadoMs: Date.now(), venceMs: Date.now() + (Number(programa.diasVencePremio) || 30) * DIA_MS });
+        });
+      } catch (e) {
+        alert("No se pudo liberar: " + e.message);
+      }
+    };
+
+    window.canjearPremio = async (id) => {
+      if (!requiereFirebase()) return;
+      try {
+        await runTransaction(db, async (tx) => {
+          const ref = doc(db, "premios", id);
+          const s = await tx.get(ref);
+          if (!s.exists()) throw new Error("El premio no existe.");
+          const p = s.data();
+          if (p.estado === "canjeado") return; // doble clic
+          if (estadoPremio(p) !== "disponible") throw new Error("El premio no está disponible (retenido o vencido).");
+          tx.update(ref, { estado: "canjeado", canjeadoMs: Date.now() });
+        });
+      } catch (e) {
+        alert("No se pudo marcar: " + e.message);
+      }
+    };
 
     function generarGridQRs() {
       const grid = document.getElementById("gridQrs");
