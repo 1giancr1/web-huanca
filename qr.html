@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#082022" />
   <title>Portal del Pasajero | Señor de Huanca Espinar S.A.C.</title>
   <link rel="manifest" href="/manifest.json" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -11,195 +12,180 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     body { font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif; }
+
+    /* Fondo suave con un patrón de puntos */
+    .fondo-puntos {
+      background-color: #eef3f2;
+      background-image: radial-gradient(#d3dfdc 1px, transparent 1px);
+      background-size: 18px 18px;
+    }
+
+    /* Animaciones */
+    @keyframes aparecer { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+    .pasajeroTabPanel:not(.hidden), #exitoFacturaBody:not(.hidden), #exitoRetornoBody:not(.hidden) { animation: aparecer .35s ease-out; }
+    @keyframes rodar { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(14px); } }
+    .taxi-anim { animation: rodar 3.2s ease-in-out infinite; }
+    @keyframes rebote { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+    .rebote { animation: rebote 2.4s ease-in-out infinite; }
+    @keyframes brillo { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
+    .btn-brillo { background-image: linear-gradient(110deg, transparent 35%, rgba(255,255,255,.18) 50%, transparent 65%); background-size: 200% 100%; animation: brillo 3.5s linear infinite; }
+    @keyframes pop { 0% { transform: scale(.6); opacity: 0; } 70% { transform: scale(1.08); } 100% { transform: scale(1); opacity: 1; } }
+    .pop { animation: pop .5s ease-out both; }
+    @media (prefers-reduced-motion: reduce) {
+      .taxi-anim, .rebote, .btn-brillo, .pop, .pasajeroTabPanel:not(.hidden) { animation: none !important; }
+    }
+
+    /* Campos del formulario */
+    .campo { width: 100%; border-radius: .9rem; background: #fff; border: 1.5px solid #dbe4e2; padding: .7rem .85rem; font-size: .8rem; font-weight: 600; color: #082022; transition: border-color .15s, box-shadow .15s; }
+    .campo:focus { outline: none; border-color: #0f766e; box-shadow: 0 0 0 3px rgba(15,118,110,.15); }
+    .campo::placeholder { color: #94a3b8; font-weight: 500; }
+    .etiqueta { display: block; font-size: .72rem; font-weight: 800; color: #334155; margin-bottom: .35rem; }
+
+    /* Tarjeta de cada paso */
+    .paso { background: #fff; border: 1px solid #e2e8f0; border-radius: 1.25rem; padding: 1rem; box-shadow: 0 1px 2px rgba(8,32,34,.04); }
+    .paso-num { width: 1.6rem; height: 1.6rem; border-radius: 9999px; background: #082022; color: #c5b496; font-size: .72rem; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+
+    /* Placa estilo peruano */
+    .placa { background: #fff; border: 2px solid #0b1f22; border-radius: .45rem; overflow: hidden; min-width: 92px; text-align: center; box-shadow: 0 2px 0 rgba(0,0,0,.25); }
+    .placa-top { background: #1e40af; color: #fff; font-size: 7px; font-weight: 800; letter-spacing: .25em; padding: 1px 0; }
+    .placa-num { color: #0b1f22; font-size: 15px; font-weight: 800; letter-spacing: .08em; padding: 1px 6px 2px; font-family: ui-monospace, 'Courier New', monospace; }
+
+    /* Menú principal */
+    .pasajeroTabBtn { border-radius: 1.25rem; padding: .7rem .4rem; text-align: center; font-weight: 800; transition: all .18s; border: 1.5px solid transparent; }
+    .tab-off { background: #fff; color: #475569; border-color: #e2e8f0; box-shadow: 0 1px 2px rgba(8,32,34,.05); }
+    .tab-off:hover { transform: translateY(-2px); box-shadow: 0 6px 14px rgba(8,32,34,.08); }
+    .tab-on { background: linear-gradient(135deg, #082022, #14504f); color: #fff; box-shadow: 0 8px 18px rgba(8,32,34,.25); transform: translateY(-2px); }
+
+    /* Botón de pago elegido */
+    .pago-on { border-color: #10b981 !important; background: #ecfdf5 !important; box-shadow: 0 0 0 3px rgba(16,185,129,.18); }
+
+    /* Lector de QR */
+    #lectorQr video { border-radius: 1rem; }
   </style>
 </head>
-<body class="bg-[#f4f7f7] text-[#082022] min-h-screen flex flex-col items-center py-4 px-3 selection:bg-[#082022] selection:text-white">
+<body class="fondo-puntos text-[#082022] min-h-screen flex flex-col items-center py-4 px-3 selection:bg-[#082022] selection:text-white">
 
-  <div class="w-full max-w-md bg-white rounded-3xl shadow-xl shadow-slate-200/70 border border-slate-200/90 overflow-hidden">
+  <div class="w-full max-w-md space-y-3">
 
-    <!-- Encabezado Institucional -->
-    <header class="bg-[#082022] text-white px-5 py-4">
-      <div class="flex items-center justify-between gap-2">
-        <a href="./index.html" class="inline-flex items-center gap-1 text-[11px] font-bold text-slate-300 hover:text-white transition">
-          ← Inicio
-        </a>
-        <span id="badgeOrigenPortal" class="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-[#c5b496] bg-white/10 border border-[#c5b496]/30 px-2.5 py-0.5 rounded-full">
-          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-          Portal del Pasajero
-        </span>
-      </div>
+    <!-- ================================================================= -->
+    <!-- ENCABEZADO CON ILUSTRACIÓN                                          -->
+    <!-- ================================================================= -->
+    <header class="relative overflow-hidden rounded-[1.75rem] bg-gradient-to-br from-[#082022] via-[#0c3236] to-[#14504f] text-white shadow-xl shadow-[#082022]/25">
+      <!-- Ilustración: montañas de Espinar, camino y taxi -->
+      <svg class="absolute bottom-0 left-0 w-full h-28 opacity-90 pointer-events-none" viewBox="0 0 400 120" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+        <circle cx="330" cy="38" r="16" fill="#c5b496" opacity=".55" />
+        <polygon points="0,120 70,46 120,90 175,30 245,100 300,52 400,120" fill="#1b5c59" opacity=".55" />
+        <polygon points="175,30 160,46 175,42 190,47" fill="#ffffff" opacity=".7" />
+        <polygon points="70,46 58,58 70,55 82,60" fill="#ffffff" opacity=".6" />
+        <polygon points="0,120 40,84 95,112 150,70 215,112 280,78 340,108 400,86 400,120" fill="#22706b" opacity=".75" />
+        <path d="M0,112 C120,96 260,124 400,104 L400,120 L0,120 Z" fill="#0a2a2c" />
+        <path d="M0,114 C120,99 260,126 400,107" stroke="#c5b496" stroke-width="1.4" stroke-dasharray="8 7" fill="none" opacity=".8" />
+        <g class="taxi-anim">
+          <g transform="translate(196,90)">
+            <rect x="0" y="6" width="44" height="12" rx="4" fill="#facc15" />
+            <path d="M8,6 L14,0 L30,0 L37,6 Z" fill="#fde047" />
+            <rect x="15" y="1.5" width="6" height="4" rx="1" fill="#0b2a2d" opacity=".7" />
+            <rect x="23" y="1.5" width="6" height="4" rx="1" fill="#0b2a2d" opacity=".7" />
+            <rect x="16" y="-4" width="12" height="4" rx="1" fill="#0b2a2d" />
+            <circle cx="10" cy="19" r="4" fill="#0b2a2d" /><circle cx="10" cy="19" r="1.6" fill="#94a3b8" />
+            <circle cx="34" cy="19" r="4" fill="#0b2a2d" /><circle cx="34" cy="19" r="1.6" fill="#94a3b8" />
+            <rect x="41" y="9" width="3" height="3" rx="1" fill="#fff7cc" />
+          </g>
+        </g>
+      </svg>
 
-      <div class="mt-3 flex items-center justify-between gap-3">
-        <div class="flex items-center gap-3">
-          <div class="w-11 h-11 rounded-xl overflow-hidden bg-[#0c2b2e] border border-[#c5b496]/30 flex items-center justify-center shrink-0">
+      <div class="relative px-5 pt-4 pb-28">
+        <div class="flex items-center justify-between gap-2">
+          <a href="./index.html" class="inline-flex items-center gap-1 text-[11px] font-bold text-slate-300 hover:text-white transition">← Inicio</a>
+          <span id="badgeOrigenPortal" class="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-[#c5b496] bg-white/10 border border-[#c5b496]/30 px-2.5 py-0.5 rounded-full">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+            Portal del Pasajero
+          </span>
+        </div>
+
+        <div class="mt-4 flex items-center gap-3">
+          <div class="w-12 h-12 rounded-2xl overflow-hidden bg-[#0c2b2e] border border-[#c5b496]/30 flex items-center justify-center shrink-0 shadow-md">
             <img src="./logo.png" alt="Logo"
                  onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
                  class="w-full h-full object-contain" />
             <span style="display:none" class="text-xs font-extrabold text-[#c5b496]">SH</span>
           </div>
           <div>
-            <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white leading-tight">Señor de Huanca Espinar</h1>
-            <p class="text-[11px] text-[#c5b496]">Facturación Electrónica SUNAT • Movilidad</p>
+            <p id="txtSaludo" class="text-[11px] font-bold text-[#c5b496]">¡Hola! 👋</p>
+            <h1 class="text-lg font-extrabold tracking-tight text-white leading-tight">Bienvenido a bordo</h1>
+            <p class="text-[11px] text-slate-300">Señor de Huanca Espinar • Taxi y movilidad</p>
           </div>
-        </div>
-        <!-- Badge de Unidad (solo visible cuando entra desde QR de un vehículo) -->
-        <div id="boxUnidadQr" class="hidden text-right bg-[#0e3235] border border-[#c5b496]/40 px-3 py-1.5 rounded-2xl shrink-0">
-          <div class="text-[9px] text-[#c5b496] uppercase font-bold">Unidad QR</div>
-          <div id="badgeUnidadQr" class="text-lg font-extrabold text-white leading-tight">#01</div>
-        </div>
-      </div>
-
-      <!-- Info de unidad verificada (solo modo QR vehículo) -->
-      <div id="infoUnidadQrBar" class="hidden mt-3 pt-2.5 border-t border-white/15 flex items-center justify-between text-[11px]">
-        <div>
-          <span class="text-slate-300">Conductor:</span>
-          <span id="txtChoferQr" class="font-bold text-white ml-1">—</span>
-        </div>
-        <div>
-          <span class="text-slate-300">Placa:</span>
-          <span id="txtPlacaQr" class="font-bold text-[#c5b496] ml-1">—</span>
         </div>
       </div>
     </header>
 
-    <!-- Navegación de 3 Pestañas -->
-    <nav class="grid grid-cols-3 gap-1.5 bg-[#f4f7f7] p-2 border-b border-slate-200">
-      <button type="button" data-tab="tabRetorno"
-        class="pasajeroTabBtn py-2 px-2 rounded-xl text-[11px] font-extrabold bg-[#082022] text-white shadow-xs transition text-center">
-        1. Pedir Retorno
+    <!-- ================================================================= -->
+    <!-- TARJETA DE TU VIAJE (solo cuando se entra por el QR de una unidad) -->
+    <!-- ================================================================= -->
+    <div id="boxUnidadQr" class="hidden relative bg-white rounded-3xl shadow-lg shadow-[#082022]/15 border border-slate-200 p-4">
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <div id="avatarChofer" class="w-12 h-12 rounded-full bg-gradient-to-br from-amber-300 to-amber-500 text-[#082022] flex items-center justify-center text-base font-extrabold shrink-0 shadow-inner">🚕</div>
+          <div class="min-w-0">
+            <p class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700">Tu conductor de hoy</p>
+            <p id="txtChoferQr" class="text-sm font-extrabold text-[#082022] truncate">—</p>
+            <p class="text-[11px] text-slate-500">Unidad <b id="badgeUnidadQr" class="text-[#082022]">#01</b> • verificada ✓</p>
+          </div>
+        </div>
+        <div class="placa shrink-0">
+          <div class="placa-top">PERÚ</div>
+          <div id="txtPlacaQr" class="placa-num">—</div>
+        </div>
+      </div>
+      <!-- Se mantiene para compatibilidad (el script lo muestra al detectar la unidad) -->
+      <div id="infoUnidadQrBar" class="hidden"></div>
+    </div>
+
+    <!-- ================================================================= -->
+    <!-- MENÚ PRINCIPAL                                                     -->
+    <!-- ================================================================= -->
+    <nav class="grid grid-cols-3 gap-2">
+      <button type="button" data-tab="tabFactura" class="pasajeroTabBtn tab-off">
+        <span class="text-2xl block">🧾</span>
+        <span class="block text-[11px] mt-1">Pedir factura</span>
       </button>
-      <button type="button" data-tab="tabFactura"
-        class="pasajeroTabBtn py-2 px-2 rounded-xl text-[11px] font-bold text-slate-600 hover:bg-white transition text-center">
-        2. Pedir Factura
+      <button type="button" data-tab="tabRetorno" class="pasajeroTabBtn tab-off">
+        <span class="text-2xl block">🚕</span>
+        <span class="block text-[11px] mt-1">Pedir movilidad</span>
       </button>
-      <button type="button" data-tab="tabConsultar"
-        class="pasajeroTabBtn py-2 px-2 rounded-xl text-[11px] font-bold text-slate-600 hover:bg-white transition text-center">
-        3. Mis Facturas
+      <button type="button" data-tab="tabConsultar" class="pasajeroTabBtn tab-off">
+        <span class="text-2xl block">🔎</span>
+        <span class="block text-[11px] mt-1">Mis facturas</span>
       </button>
     </nav>
 
-    <!-- =================================================================== -->
-    <!-- PESTAÑA 1: SOLICITAR RETORNO / MOVILIDAD                            -->
-    <!-- =================================================================== -->
-    <section id="tabRetorno" class="pasajeroTabPanel p-5 space-y-4">
-      <div id="formRetornoBody" class="space-y-3.5">
-        <div class="bg-[#082022]/5 border border-[#082022]/15 rounded-2xl p-3.5">
-          <p class="text-xs font-extrabold text-[#082022]">Despacho Directo a Central S.A.C.</p>
-          <p class="text-[11px] text-slate-600 mt-0.5">Indica dónde te encuentras y asignaremos la unidad más cercana para tu traslado.</p>
-        </div>
-
-        <div>
-          <label class="block text-[11px] font-bold uppercase text-slate-600 mb-1">1. Punto de Recojo (Origen)</label>
-          <select id="retOrigenSelect" class="w-full rounded-xl bg-[#f8fafa] border border-slate-300 px-3 py-2.5 text-xs font-semibold text-[#082022] focus:border-[#082022] focus:outline-none">
-            <option value="Garita Mina Antapaccay">Garita Mina Antapaccay</option>
-            <option value="Campamento Tintaya / Coroccohuayco">Campamento Tintaya / Coroccohuayco</option>
-            <option value="Plaza de Armas Espinar">Plaza de Armas Espinar</option>
-            <option value="Terminal Terrestre Espinar">Terminal Terrestre Espinar</option>
-            <option value="Aeropuerto Velasco Astete (Cusco)">Aeropuerto Velasco Astete (Cusco)</option>
-            <option value="OTRO">Otro punto de recojo...</option>
-          </select>
-          <input id="retOrigenCustom" type="text" placeholder="Escribe la dirección o punto exacto" class="hidden mt-2 w-full rounded-xl bg-[#f8fafa] border border-slate-300 px-3 py-2 text-xs text-[#082022]" />
-        </div>
-
-        <div>
-          <label class="block text-[11px] font-bold uppercase text-slate-600 mb-1">2. Destino</label>
-          <select id="retDestinoSelect" class="w-full rounded-xl bg-[#f8fafa] border border-slate-300 px-3 py-2.5 text-xs font-semibold text-[#082022] focus:border-[#082022] focus:outline-none">
-            <option value="Plaza de Armas Espinar">Plaza de Armas Espinar</option>
-            <option value="Garita Mina Antapaccay">Garita Mina Antapaccay</option>
-            <option value="Campamento Tintaya / Coroccohuayco">Campamento Tintaya / Coroccohuayco</option>
-            <option value="Cusco Ciudad / Aeropuerto">Cusco Ciudad / Aeropuerto</option>
-            <option value="Arequipa Ciudad">Arequipa Ciudad</option>
-            <option value="OTRO">Otro destino...</option>
-          </select>
-          <input id="retDestinoCustom" type="text" placeholder="Escribe tu destino" class="hidden mt-2 w-full rounded-xl bg-[#f8fafa] border border-slate-300 px-3 py-2 text-xs text-[#082022]" />
-        </div>
-
-        <div class="grid grid-cols-2 gap-2.5">
-          <div>
-            <label class="block text-[11px] font-bold uppercase text-slate-600 mb-1">3. Horario</label>
-            <select id="retHorarioTipo" class="w-full rounded-xl bg-[#f8fafa] border border-slate-300 px-2.5 py-2.5 text-xs font-semibold text-[#082022] focus:border-[#082022] focus:outline-none">
-              <option value="INMEDIATO">Lo antes posible</option>
-              <option value="PROGRAMADO">Programar hora</option>
-            </select>
-          </div>
-          <div>
-            <label class="block text-[11px] font-bold uppercase text-slate-600 mb-1">Pasajeros</label>
-            <select id="retPasajeros" class="w-full rounded-xl bg-[#f8fafa] border border-slate-300 px-2.5 py-2.5 text-xs font-semibold text-[#082022] focus:border-[#082022] focus:outline-none">
-              <option value="1 pasajero">1 pasajero</option>
-              <option value="2 pasajeros">2 pasajeros</option>
-              <option value="3 pasajeros">3 pasajeros</option>
-              <option value="4 pasajeros">4 pasajeros</option>
-            </select>
-          </div>
-        </div>
-
-        <div id="boxHoraProgramada" class="hidden">
-          <label class="block text-[11px] font-bold uppercase text-slate-600 mb-1">Hora de recojo deseada</label>
-          <input id="retHoraExacta" type="time" class="w-full rounded-xl bg-[#f8fafa] border border-slate-300 px-3 py-2 text-xs font-extrabold text-[#082022]" />
-        </div>
-
-        <div>
-          <label class="block text-[11px] font-bold uppercase text-slate-600 mb-1">4. Tu WhatsApp (9 dígitos) <span class="text-rose-600">*</span></label>
-          <input id="retWhatsapp" type="tel" maxlength="12" inputmode="numeric" placeholder="Ej. 984123456" class="w-full rounded-xl bg-[#f8fafa] border border-slate-300 px-3 py-2.5 text-xs font-bold text-[#082022] focus:border-[#082022] focus:outline-none" />
-        </div>
-
-        <div>
-          <label class="block text-[11px] font-bold uppercase text-slate-600 mb-1">5. Nombre y Empresa / Contrata</label>
-          <input id="retEmpresa" type="text" placeholder="Ej. Ing. Juan Pérez — Antapaccay" class="w-full rounded-xl bg-[#f8fafa] border border-slate-300 px-3 py-2.5 text-xs font-medium text-[#082022] focus:border-[#082022] focus:outline-none" />
-        </div>
-
-        <div>
-          <label class="block text-[11px] font-bold uppercase text-slate-600 mb-1">Referencia adicional (Opcional)</label>
-          <input id="retNotas" type="text" placeholder="Ej. Puerta 2, llevo equipaje, necesito factura" class="w-full rounded-xl bg-[#f8fafa] border border-slate-300 px-3 py-2 text-xs text-[#082022] focus:border-[#082022] focus:outline-none" />
-        </div>
-
-        <p id="retError" class="hidden text-xs font-bold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2"></p>
-
-        <button id="btnEnviarRetorno" type="button"
-          class="w-full py-3.5 rounded-2xl bg-[#082022] hover:bg-[#0e3336] active:scale-[0.99] text-white font-extrabold text-sm shadow-lg transition">
-          Solicitar Unidad Ahora
-        </button>
-      </div>
-
-      <!-- Éxito Retorno -->
-      <div id="exitoRetornoBody" class="hidden space-y-4 text-center py-2">
-        <div class="w-12 h-12 rounded-2xl bg-emerald-100 border border-emerald-200 text-emerald-700 flex items-center justify-center mx-auto text-xl font-extrabold">
-          ✓
-        </div>
-        <div>
-          <span id="badgeTicketRetorno" class="inline-block text-xs font-extrabold px-3 py-1 rounded-full bg-[#082022] text-[#c5b496]">
-            #RET-0000
-          </span>
-          <h2 class="text-base font-extrabold text-[#082022] mt-2">¡Solicitud de Movilidad Enviada!</h2>
-          <p class="text-xs text-slate-600 mt-1">La Central S.A.C. ya recibió tu pedido y te confirmará la unidad por WhatsApp.</p>
-        </div>
-
-        <div id="resumenRetornoBox" class="text-left bg-[#f8fafa] border border-slate-200 rounded-2xl p-3.5 text-xs space-y-1 text-slate-700"></div>
-
-        <a id="btnWhatsappRetorno" href="#" target="_blank"
-          class="block w-full py-3 rounded-2xl bg-[#082022] hover:bg-[#0e3336] text-white font-extrabold text-xs text-center transition">
-          Confirmar también por WhatsApp a Central
-        </a>
-
-        <button id="btnNuevoRetorno" type="button"
-          class="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-[#082022] font-bold text-xs transition">
-          Hacer otra solicitud de movilidad
-        </button>
-      </div>
-    </section>
+    <main class="bg-white/70 backdrop-blur rounded-[1.75rem] border border-white shadow-sm">
 
     <!-- =================================================================== -->
-    <!-- PESTAÑA 2: SOLICITAR FACTURA ELECTRÓNICA                            -->
+    <!-- PESTAÑA: PEDIR FACTURA                                              -->
     <!-- =================================================================== -->
-    <section id="tabFactura" class="pasajeroTabPanel hidden p-5 space-y-3.5">
+    <section id="tabFactura" class="pasajeroTabPanel hidden p-4 space-y-3">
       <!-- Sin QR (o QR inválido): la factura solo se pide escaneando el QR de la unidad -->
-      <div id="avisoSinQr" class="hidden text-center space-y-2 py-4">
-        <div class="w-12 h-12 rounded-2xl bg-[#082022] text-[#c5b496] flex items-center justify-center mx-auto text-lg font-extrabold">QR</div>
-        <p id="txtAvisoSinQr" class="text-sm font-extrabold text-[#082022]">Escanea el código QR de la unidad</p>
-        <p class="text-xs text-slate-600">Para pedir tu factura, escanea con tu celular el código QR que está dentro del vehículo en el que viajaste. Así tu viaje queda registrado en la unidad correcta.</p>
+      <div id="avisoSinQr" class="hidden text-center space-y-3 py-3">
+        <svg class="w-28 h-28 mx-auto rebote" viewBox="0 0 120 120" aria-hidden="true">
+          <rect x="34" y="8" width="52" height="96" rx="10" fill="#082022" />
+          <rect x="39" y="18" width="42" height="72" rx="4" fill="#ffffff" />
+          <rect x="47" y="30" width="10" height="10" fill="#082022" /><rect x="63" y="30" width="10" height="10" fill="#082022" />
+          <rect x="47" y="56" width="10" height="10" fill="#082022" /><rect x="63" y="46" width="4" height="4" fill="#082022" />
+          <rect x="69" y="52" width="4" height="4" fill="#082022" /><rect x="63" y="60" width="10" height="6" fill="#082022" />
+          <rect x="47" y="45" width="4" height="4" fill="#082022" /><rect x="53" y="49" width="4" height="4" fill="#082022" />
+          <line x1="36" y1="48" x2="84" y2="48" stroke="#10b981" stroke-width="2.5" />
+          <circle cx="60" cy="97" r="3" fill="#c5b496" />
+        </svg>
+        <p id="txtAvisoSinQr" class="text-base font-extrabold text-[#082022]">Escanea el código QR de la unidad</p>
+        <div class="grid grid-cols-3 gap-2 text-[10px] font-bold text-slate-600">
+          <div class="bg-white border border-slate-200 rounded-2xl p-2"><div class="text-lg">🚕</div>Busca el QR dentro del taxi</div>
+          <div class="bg-white border border-slate-200 rounded-2xl p-2"><div class="text-lg">📷</div>Escanéalo con tu cámara</div>
+          <div class="bg-white border border-slate-200 rounded-2xl p-2"><div class="text-lg">🧾</div>Pide tu factura en 1 minuto</div>
+        </div>
 
         <button id="btnEscanearQr" type="button"
-          class="w-full py-3.5 rounded-2xl bg-[#082022] hover:bg-[#0e3336] active:scale-[0.99] text-white font-extrabold text-sm shadow-lg transition">
+          class="btn-brillo w-full py-3.5 rounded-2xl bg-[#082022] hover:bg-[#0e3336] active:scale-[0.99] text-white font-extrabold text-sm shadow-lg transition">
           📷 Abrir cámara y escanear QR
         </button>
 
@@ -214,18 +200,27 @@
         </div>
       </div>
 
-      <div id="formFacturaBody" class="space-y-3.5">
+      <div id="formFacturaBody" class="space-y-3">
 
         <!-- La unidad viene fija desde el QR (no se puede cambiar) -->
         <select id="pasajeroUnidadSelect" class="hidden" aria-hidden="true">
           <option value=""></option>
         </select>
 
-        <div id="bloqueUnidadFijaQr" class="hidden bg-emerald-50 border border-emerald-200 rounded-2xl px-3.5 py-2.5">
-          <div class="text-xs">
-            <span class="text-slate-600">Viaje registrado en:</span>
-            <strong id="lblUnidadFijaTexto" class="text-[#082022] block">Unidad #01</strong>
+        <div class="flex items-end justify-between gap-2 px-1">
+          <div>
+            <h2 class="text-base font-extrabold text-[#082022]">Tu factura en 4 pasos ✨</h2>
+            <p class="text-[11px] text-slate-500">Te la enviamos a tu WhatsApp o correo.</p>
           </div>
+          <span id="txtProgresoFactura" class="text-[10px] font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full shrink-0">0 de 4</span>
+        </div>
+        <div class="h-2 bg-slate-200 rounded-full overflow-hidden mx-1">
+          <div id="barraProgresoFactura" class="h-full bg-gradient-to-r from-emerald-500 to-teal-400 rounded-full transition-all duration-500" style="width: 0%"></div>
+        </div>
+
+        <div id="bloqueUnidadFijaQr" class="hidden bg-emerald-50 border border-emerald-200 rounded-2xl px-3.5 py-2.5 text-xs flex items-center gap-2">
+          <span class="text-base">📍</span>
+          <span><span class="text-slate-600">Viaje registrado en</span> <strong id="lblUnidadFijaTexto" class="text-[#082022]">Unidad #01</strong></span>
         </div>
 
         <!-- Aviso: unidad bloqueada → solo pago a la cuenta de la empresa -->
@@ -234,10 +229,13 @@
           <p>Para recibir tu factura, paga a la <b>cuenta de Señor de Huanca Espinar S.A.C.</b> La factura se emitirá cuando confirmemos la recepción de tu pago. <b>No pagues al conductor si necesitas factura.</b></p>
         </div>
 
-        <!-- 1. Empresa / RUC -->
-        <div>
-          <label class="block text-[11px] font-bold uppercase text-slate-600 mb-1">1. Empresa o Mina a Facturar</label>
-          <select id="pasEmpresaSelect" class="w-full rounded-xl bg-[#f8fafa] border border-slate-300 px-3 py-2.5 text-xs font-semibold text-[#082022] focus:border-[#082022] focus:outline-none">
+        <!-- Paso 1: Empresa -->
+        <div class="paso space-y-2">
+          <div class="flex items-center gap-2">
+            <span class="paso-num">1</span>
+            <span class="text-sm font-extrabold text-[#082022]">¿A qué empresa facturamos? 🏢</span>
+          </div>
+          <select id="pasEmpresaSelect" class="campo">
             <option value="20114915026|COMPAÑIA MINERA ANTAPACCAY S.A.">Compañía Minera Antapaccay S.A. (20114915026)</option>
             <option value="20538428524|MINERA LAS BAMBAS S.A.">Minera Las Bambas S.A. (20538428524)</option>
             <option value="20511165181|HUDBAY PERU S.A.C.">Hudbay Perú S.A.C. (20511165181)</option>
@@ -245,123 +243,136 @@
             <option value="20100027292|FERREYROS S.A.">Ferreyros S.A. (20100027292)</option>
             <option value="20389230724|CONFIPETROL ANDINA S.A.">Confipetrol Andina S.A. (20389230724)</option>
             <option value="20507852549|SODEXO PERU S.A.C.">Sodexo Perú S.A.C. (20507852549)</option>
-            <option value="OTRO">Otro (Escribir RUC de 11 dígitos)</option>
+            <option value="OTRO">Otra empresa (escribir RUC)</option>
           </select>
 
-          <div id="pasOtroEmpresaBox" class="hidden mt-2 space-y-2 p-3 bg-[#f4f7f7] rounded-xl border border-slate-200">
+          <div id="pasOtroEmpresaBox" class="hidden space-y-2 p-3 bg-[#f4f7f7] rounded-xl border border-slate-200">
             <div class="relative">
-              <input id="pasCustomRuc" type="text" maxlength="11" inputmode="numeric" placeholder="RUC de 11 dígitos" class="w-full rounded-lg bg-white border border-slate-300 px-3 py-2 text-xs font-bold text-[#082022] pr-16" />
-              <button id="btnPasBuscarRuc" type="button" class="absolute right-1.5 top-1.5 bg-[#082022] hover:bg-[#0e3336] text-white text-[10px] font-bold px-2.5 py-1 rounded">
+              <input id="pasCustomRuc" type="text" maxlength="11" inputmode="numeric" placeholder="RUC de 11 dígitos" class="campo pr-20" />
+              <button id="btnPasBuscarRuc" type="button" class="absolute right-1.5 top-1.5 bg-[#082022] hover:bg-[#0e3336] text-white text-[11px] font-bold px-3 py-1.5 rounded-lg">
                 Buscar
               </button>
             </div>
             <p id="pasRucMsg" class="hidden text-[11px] font-semibold"></p>
-            <input id="pasCustomRazon" type="text" placeholder="Razón Social (se llena automática con RUC)" class="w-full rounded-lg bg-white border border-slate-300 px-3 py-2 text-xs font-semibold text-[#082022]" />
+            <input id="pasCustomRazon" type="text" placeholder="Razón social (se llena sola con el RUC)" class="campo" />
           </div>
         </div>
 
-        <!-- 2. WhatsApp o Correo -->
-        <div>
-          <div class="flex items-center justify-between mb-1">
-            <label class="block text-[11px] font-bold uppercase text-slate-600">2. Tu WhatsApp o Correo <span class="text-rose-600">*</span></label>
-            <span class="text-[10px] text-emerald-700 font-bold">Llave para consultar tu PDF</span>
+        <!-- Paso 2: Contacto -->
+        <div class="paso space-y-2">
+          <div class="flex items-center gap-2">
+            <span class="paso-num">2</span>
+            <span class="text-sm font-extrabold text-[#082022]">¿Dónde te la enviamos? 📲</span>
           </div>
-          <input id="pasContactoInput" type="text" placeholder="Ej. 984123456 o nombre@empresa.com" class="w-full rounded-xl bg-[#f8fafa] border border-slate-300 px-3 py-2.5 text-xs font-semibold text-[#082022] focus:border-[#082022] focus:outline-none" />
+          <input id="pasContactoInput" type="text" placeholder="Tu WhatsApp (984123456) o correo" class="campo" />
+          <p class="text-[10px] text-slate-500">💡 Con este dato también podrás consultar tu factura después.</p>
         </div>
 
-        <!-- 3. Monto y Ruta -->
-        <div class="grid grid-cols-2 gap-2.5">
-          <div>
-            <label class="block text-[11px] font-bold uppercase text-slate-600 mb-1">3. Monto (S/) <span class="text-rose-600">*</span></label>
-            <input id="pasMontoInput" type="number" step="0.01" min="1" placeholder="0.00" class="w-full rounded-xl bg-[#f8fafa] border border-slate-300 px-3 py-2.5 text-sm font-extrabold text-[#082022] focus:border-[#082022] focus:outline-none" />
+        <!-- Paso 3: Viaje -->
+        <div class="paso space-y-2.5">
+          <div class="flex items-center gap-2">
+            <span class="paso-num">3</span>
+            <span class="text-sm font-extrabold text-[#082022]">Cuéntanos de tu viaje 🛣️</span>
           </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="etiqueta">Monto pagado</label>
+              <div class="relative">
+                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-extrabold text-slate-400">S/</span>
+                <input id="pasMontoInput" type="number" step="0.01" min="1" placeholder="0.00" class="campo pl-8 text-base font-extrabold" />
+              </div>
+            </div>
+            <div>
+              <label class="etiqueta">Ruta</label>
+              <select id="pasRutaSelect" class="campo px-2.5">
+                <option value="Espinar - Garita Mina Antapaccay">Espinar ↔ Garita Antapaccay</option>
+                <option value="Espinar - Campamento Tintaya / Coroccohuayco">Espinar ↔ Tintaya</option>
+                <option value="Espinar - Aeropuerto Cusco">Espinar ↔ Cusco</option>
+                <option value="Espinar - Aeropuerto Arequipa">Espinar ↔ Arequipa</option>
+                <option value="Servicio Local dentro de Espinar">Local Espinar</option>
+                <option value="OTRO">Otra ruta...</option>
+              </select>
+            </div>
+          </div>
+          <input id="pasCustomRuta" type="text" placeholder="Escribe el origen y destino" class="hidden campo" />
           <div>
-            <label class="block text-[11px] font-bold uppercase text-slate-600 mb-1">4. Ruta</label>
-            <select id="pasRutaSelect" class="w-full rounded-xl bg-[#f8fafa] border border-slate-300 px-2.5 py-2.5 text-xs font-semibold text-[#082022] focus:border-[#082022] focus:outline-none">
-              <option value="Espinar - Garita Mina Antapaccay">Espinar ↔ Garita Antapaccay</option>
-              <option value="Espinar - Campamento Tintaya / Coroccohuayco">Espinar ↔ Tintaya</option>
-              <option value="Espinar - Aeropuerto Cusco">Espinar ↔ Cusco</option>
-              <option value="Espinar - Aeropuerto Arequipa">Espinar ↔ Arequipa</option>
-              <option value="Servicio Local dentro de Espinar">Local Espinar</option>
-              <option value="OTRO">Otra ruta...</option>
+            <label class="etiqueta">Concepto</label>
+            <select id="pasConceptoSelect" class="campo">
+              <option value="Servicio de transporte privado ejecutivo">Transporte privado ejecutivo</option>
+              <option value="Movilidad corporativa y tiempo de espera">Movilidad corporativa y espera</option>
+              <option value="Traslado de personal técnico a operación">Traslado de personal técnico</option>
+              <option value="Servicio de movilidad por horas">Movilidad por horas / disponibilidad</option>
             </select>
           </div>
         </div>
 
-        <input id="pasCustomRuta" type="text" placeholder="Escribe origen y destino exacto" class="hidden w-full rounded-xl bg-[#f8fafa] border border-slate-300 px-3 py-2 text-xs text-[#082022]" />
-
-        <!-- 5. Concepto -->
-        <div>
-          <label class="block text-[11px] font-bold uppercase text-slate-600 mb-1">5. Concepto del Comprobante</label>
-          <select id="pasConceptoSelect" class="w-full rounded-xl bg-[#f8fafa] border border-slate-300 px-3 py-2 text-xs font-semibold text-[#082022] focus:border-[#082022] focus:outline-none">
-            <option value="Servicio de transporte privado ejecutivo">Transporte privado ejecutivo</option>
-            <option value="Movilidad corporativa y tiempo de espera">Movilidad corporativa y espera</option>
-            <option value="Traslado de personal técnico a operación">Traslado de personal técnico</option>
-            <option value="Servicio de movilidad por horas">Movilidad por horas / disponibilidad</option>
-          </select>
-        </div>
-
-        <!-- 6. Modalidad de Pago -->
-        <div>
-          <label class="block text-[11px] font-bold uppercase text-slate-600 mb-1.5">6. ¿Cómo realizaste o harás el pago? <span class="text-rose-600">*</span></label>
+        <!-- Paso 4: Pago -->
+        <div class="paso space-y-2.5">
+          <div class="flex items-center gap-2">
+            <span class="paso-num">4</span>
+            <span class="text-sm font-extrabold text-[#082022]">¿Cómo pagaste? 💳</span>
+          </div>
           <div class="grid grid-cols-2 gap-2">
-            <button type="button" data-pago="conductor|yape" class="pasPagoBtn p-2.5 rounded-xl border border-slate-300 bg-[#f8fafa] text-left hover:border-[#082022] transition">
-              <div class="text-xs font-extrabold text-[#082022]">Yape Conductor</div>
+            <button type="button" data-pago="conductor|yape" class="pasPagoBtn p-3 rounded-2xl border-2 border-slate-200 bg-white text-left transition hover:-translate-y-0.5 hover:shadow-md">
+              <div class="w-9 h-9 rounded-xl bg-violet-100 flex items-center justify-center text-lg">💜</div>
+              <div class="text-xs font-extrabold text-[#082022] mt-1.5">Yape al conductor</div>
               <div class="text-[10px] text-slate-500 font-medium">Directo al taxista</div>
             </button>
-            <button type="button" data-pago="conductor|efectivo" class="pasPagoBtn p-2.5 rounded-xl border border-slate-300 bg-[#f8fafa] text-left hover:border-[#082022] transition">
-              <div class="text-xs font-extrabold text-[#082022]">Efectivo</div>
-              <div class="text-[10px] text-slate-500 font-medium">Pagado en unidad</div>
+            <button type="button" data-pago="conductor|efectivo" class="pasPagoBtn p-3 rounded-2xl border-2 border-slate-200 bg-white text-left transition hover:-translate-y-0.5 hover:shadow-md">
+              <div class="w-9 h-9 rounded-xl bg-emerald-100 flex items-center justify-center text-lg">💵</div>
+              <div class="text-xs font-extrabold text-[#082022] mt-1.5">Efectivo</div>
+              <div class="text-[10px] text-slate-500 font-medium">Pagado en la unidad</div>
             </button>
-            <button type="button" data-pago="empresa|yape_sac" class="pasPagoBtn col-span-2 p-2.5 rounded-xl border border-slate-300 bg-[#f8fafa] text-left hover:border-[#082022] transition flex items-center justify-between">
-              <div>
-                <div class="text-xs font-extrabold text-[#082022]">Cuenta S.A.C. (Yape / Transferencia Empresa)</div>
+            <button type="button" data-pago="empresa|yape_sac" class="pasPagoBtn col-span-2 p-3 rounded-2xl border-2 border-slate-200 bg-white text-left transition hover:-translate-y-0.5 hover:shadow-md flex items-center gap-3">
+              <div class="w-9 h-9 rounded-xl bg-[#082022] flex items-center justify-center text-lg shrink-0">🏢</div>
+              <div class="min-w-0">
+                <div class="text-xs font-extrabold text-[#082022]">Cuenta de la empresa (Yape / transferencia)</div>
                 <div id="lblCuentaSacInfo" class="text-[10px] text-emerald-700 font-semibold">Yape Empresa Oficial</div>
               </div>
-              <span class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-[#082022] text-[#c5b496]">S.A.C.</span>
             </button>
           </div>
 
           <!-- Pago a la empresa: número de operación obligatorio -->
-          <div id="pasOperacionBox" class="hidden mt-2 p-3 bg-[#f4f7f7] rounded-xl border border-slate-200 space-y-1.5">
-            <label class="block text-[11px] font-bold uppercase text-slate-600">N° de operación de tu pago <span class="text-rose-600">*</span></label>
-            <input id="pasOperacionInput" type="text" placeholder="Número de operación Yape / transferencia" class="w-full rounded-lg bg-white border border-slate-300 px-3 py-2 text-xs font-bold text-[#082022]" />
-            <p class="text-[10px] text-slate-500">Tu factura se emite cuando confirmemos que el pago llegó a la cuenta de la empresa.</p>
+          <div id="pasOperacionBox" class="hidden p-3 bg-amber-50 rounded-xl border border-amber-200 space-y-1.5">
+            <label class="etiqueta">N° de operación de tu pago <span class="text-rose-600">*</span></label>
+            <input id="pasOperacionInput" type="text" placeholder="Lo encuentras en tu Yape o voucher" class="campo" />
+            <p class="text-[10px] text-amber-900">Tu factura se emite cuando confirmemos que el pago llegó a la cuenta de la empresa.</p>
           </div>
         </div>
 
         <p id="pasFacturaError" class="hidden text-xs font-bold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2"></p>
 
         <button id="btnEnviarSolicitudFactura" type="button"
-          class="w-full py-3.5 rounded-2xl bg-[#082022] hover:bg-[#0e3336] active:scale-[0.99] text-white font-extrabold text-sm shadow-lg transition">
+          class="btn-brillo w-full py-4 rounded-2xl bg-gradient-to-r from-[#082022] to-[#14504f] hover:opacity-95 active:scale-[0.99] text-white font-extrabold text-sm shadow-lg shadow-[#082022]/25 transition">
           Solicitar Factura Electrónica
         </button>
+        <p class="text-center text-[10px] text-slate-400">🔒 Tus datos solo se usan para emitir tu factura.</p>
       </div>
 
       <!-- Éxito Solicitud de Factura -->
       <div id="exitoFacturaBody" class="hidden space-y-4 text-center py-2">
-        <div class="w-12 h-12 rounded-2xl bg-emerald-100 border border-emerald-200 text-emerald-700 flex items-center justify-center mx-auto text-xl font-extrabold">
+        <div class="pop w-16 h-16 rounded-full bg-gradient-to-br from-emerald-400 to-teal-500 text-white flex items-center justify-center mx-auto text-3xl font-extrabold shadow-lg shadow-emerald-500/30">
           ✓
         </div>
         <div>
-          <p class="text-[11px] uppercase tracking-wider font-bold text-slate-500">Código de Seguimiento</p>
-          <div class="mt-1 inline-flex items-center gap-2 bg-[#082022] px-4 py-1.5 rounded-full">
-            <span id="txtTicketFacturaGenerado" class="text-base font-extrabold text-[#c5b496]">#SH-0000</span>
-            <button id="btnCopiarTicket" type="button" class="text-[10px] font-bold text-white/80 hover:text-white underline">
+          <h2 id="txtTituloExitoFactura" class="text-lg font-extrabold text-[#082022]">Solicitud Registrada en Central</h2>
+          <p class="text-xs text-slate-600 mt-1">¡Listo! 🎉 Guarda tu código para revisar el estado de tu factura.</p>
+          <p class="text-[11px] uppercase tracking-wider font-bold text-slate-500 mt-3">Código de seguimiento</p>
+          <div class="mt-1 inline-flex items-center gap-2 bg-[#082022] px-4 py-2 rounded-2xl shadow-md">
+            <span id="txtTicketFacturaGenerado" class="text-lg font-extrabold text-[#c5b496] tracking-wider">#SH-0000</span>
+            <button id="btnCopiarTicket" type="button" class="text-[10px] font-bold text-white bg-white/15 hover:bg-white/25 px-2 py-1 rounded-lg">
               Copiar
             </button>
           </div>
-          <h2 id="txtTituloExitoFactura" class="text-base font-extrabold text-[#082022] mt-2">Solicitud Registrada en Central</h2>
-          <p class="text-xs text-slate-600 mt-1">Guarda tu código o usa tu WhatsApp/correo para revisar cuando tu PDF esté emitido.</p>
         </div>
 
-        <div id="resumenFacturaBox" class="text-left bg-[#f8fafa] border border-slate-200 rounded-2xl p-3.5 text-xs space-y-1 text-slate-700"></div>
+        <div id="resumenFacturaBox" class="text-left bg-white border border-slate-200 rounded-2xl p-3.5 text-xs space-y-1 text-slate-700"></div>
 
         <!-- Aviso por WhatsApp a la central (el pasajero solo pulsa "Enviar") -->
         <div class="space-y-1.5">
           <p id="txtInstruccionWa" class="text-[11px] font-bold text-violet-800 bg-violet-50 border border-violet-200 rounded-xl px-3 py-2 text-left"></p>
           <a id="btnWhatsappFactura" href="#" target="_blank"
-            class="block w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm text-center shadow-lg transition">
+            class="block w-full py-3.5 rounded-2xl bg-[#25D366] hover:bg-[#1ebe5b] text-white font-extrabold text-sm text-center shadow-lg shadow-emerald-500/25 transition">
             Enviar comprobante por WhatsApp
           </a>
         </div>
@@ -379,27 +390,146 @@
     </section>
 
     <!-- =================================================================== -->
-    <!-- PESTAÑA 3: CONSULTAR ESTADO DE MI FACTURA (FILTRO PRIVADO)          -->
+    <!-- PESTAÑA: PEDIR MOVILIDAD / RETORNO                                  -->
     <!-- =================================================================== -->
-    <section id="tabConsultar" class="pasajeroTabPanel hidden p-5 space-y-4">
-      <div class="bg-[#082022]/5 border border-[#082022]/15 rounded-2xl p-3.5 space-y-1">
-        <p class="text-xs font-extrabold text-[#082022]">Consulta Privada de Comprobantes</p>
-        <p class="text-[11px] text-slate-600">
-          Por privacidad entre trabajadores de una misma empresa, ingresa <b>tu WhatsApp/correo</b> o tu <b>código de ticket</b> (<span class="font-bold text-[#082022]">#SH-XXXX</span>).
+    <section id="tabRetorno" class="pasajeroTabPanel hidden p-4 space-y-3">
+      <div id="formRetornoBody" class="space-y-3">
+        <div class="px-1">
+          <h2 class="text-base font-extrabold text-[#082022]">¿A dónde vamos? 🗺️</h2>
+          <p class="text-[11px] text-slate-500">Pide tu taxi y la central te asigna la unidad más cercana.</p>
+        </div>
+
+        <!-- Ruta: origen → destino -->
+        <div class="paso">
+          <div class="flex gap-3">
+            <div class="flex flex-col items-center pt-7 shrink-0">
+              <span class="w-3 h-3 rounded-full bg-emerald-500 ring-4 ring-emerald-100"></span>
+              <span class="flex-1 w-0.5 my-1 bg-[repeating-linear-gradient(to_bottom,#cbd5e1_0_4px,transparent_4px_8px)] min-h-[42px]"></span>
+              <span class="w-3 h-3 rounded-sm bg-rose-500 ring-4 ring-rose-100"></span>
+            </div>
+            <div class="flex-1 space-y-3 min-w-0">
+              <div>
+                <label class="etiqueta">Te recogemos en</label>
+                <select id="retOrigenSelect" class="campo">
+                  <option value="Garita Mina Antapaccay">Garita Mina Antapaccay</option>
+                  <option value="Campamento Tintaya / Coroccohuayco">Campamento Tintaya / Coroccohuayco</option>
+                  <option value="Plaza de Armas Espinar">Plaza de Armas Espinar</option>
+                  <option value="Terminal Terrestre Espinar">Terminal Terrestre Espinar</option>
+                  <option value="Aeropuerto Velasco Astete (Cusco)">Aeropuerto Velasco Astete (Cusco)</option>
+                  <option value="OTRO">Otro punto de recojo...</option>
+                </select>
+                <input id="retOrigenCustom" type="text" placeholder="Escribe la dirección o punto exacto" class="hidden mt-2 campo" />
+              </div>
+              <div>
+                <label class="etiqueta">Te llevamos a</label>
+                <select id="retDestinoSelect" class="campo">
+                  <option value="Plaza de Armas Espinar">Plaza de Armas Espinar</option>
+                  <option value="Garita Mina Antapaccay">Garita Mina Antapaccay</option>
+                  <option value="Campamento Tintaya / Coroccohuayco">Campamento Tintaya / Coroccohuayco</option>
+                  <option value="Cusco Ciudad / Aeropuerto">Cusco Ciudad / Aeropuerto</option>
+                  <option value="Arequipa Ciudad">Arequipa Ciudad</option>
+                  <option value="OTRO">Otro destino...</option>
+                </select>
+                <input id="retDestinoCustom" type="text" placeholder="Escribe tu destino" class="hidden mt-2 campo" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Cuándo y cuántos -->
+        <div class="paso space-y-2.5">
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="etiqueta">⏰ ¿Cuándo?</label>
+              <select id="retHorarioTipo" class="campo px-2.5">
+                <option value="INMEDIATO">Lo antes posible</option>
+                <option value="PROGRAMADO">Programar hora</option>
+              </select>
+            </div>
+            <div>
+              <label class="etiqueta">👥 Pasajeros</label>
+              <select id="retPasajeros" class="campo px-2.5">
+                <option value="1 pasajero">1 pasajero</option>
+                <option value="2 pasajeros">2 pasajeros</option>
+                <option value="3 pasajeros">3 pasajeros</option>
+                <option value="4 pasajeros">4 pasajeros</option>
+              </select>
+            </div>
+          </div>
+          <div id="boxHoraProgramada" class="hidden">
+            <label class="etiqueta">Hora de recojo</label>
+            <input id="retHoraExacta" type="time" class="campo font-extrabold" />
+          </div>
+        </div>
+
+        <!-- Contacto -->
+        <div class="paso space-y-2.5">
+          <div>
+            <label class="etiqueta">📲 Tu WhatsApp <span class="text-rose-600">*</span></label>
+            <input id="retWhatsapp" type="tel" maxlength="12" inputmode="numeric" placeholder="Ej. 984123456" class="campo" />
+          </div>
+          <div>
+            <label class="etiqueta">🙋 Tu nombre y empresa</label>
+            <input id="retEmpresa" type="text" placeholder="Ej. Ing. Juan Pérez — Antapaccay" class="campo" />
+          </div>
+          <div>
+            <label class="etiqueta">📝 Referencia (opcional)</label>
+            <input id="retNotas" type="text" placeholder="Ej. Puerta 2, llevo equipaje" class="campo" />
+          </div>
+        </div>
+
+        <p id="retError" class="hidden text-xs font-bold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2"></p>
+
+        <button id="btnEnviarRetorno" type="button"
+          class="btn-brillo w-full py-4 rounded-2xl bg-gradient-to-r from-amber-400 to-yellow-400 hover:opacity-95 active:scale-[0.99] text-[#082022] font-extrabold text-sm shadow-lg shadow-amber-500/25 transition">
+          Solicitar Unidad Ahora
+        </button>
+      </div>
+
+      <!-- Éxito Retorno -->
+      <div id="exitoRetornoBody" class="hidden space-y-4 text-center py-2">
+        <div class="pop w-16 h-16 rounded-full bg-gradient-to-br from-amber-300 to-amber-500 flex items-center justify-center mx-auto text-3xl shadow-lg shadow-amber-500/30">
+          🚕
+        </div>
+        <div>
+          <span id="badgeTicketRetorno" class="inline-block text-xs font-extrabold px-3 py-1 rounded-full bg-[#082022] text-[#c5b496]">
+            #RET-0000
+          </span>
+          <h2 class="text-lg font-extrabold text-[#082022] mt-2">¡Tu taxi está en camino de ser asignado!</h2>
+          <p class="text-xs text-slate-600 mt-1">La central ya recibió tu pedido y te confirmará la unidad por WhatsApp.</p>
+        </div>
+
+        <div id="resumenRetornoBox" class="text-left bg-white border border-slate-200 rounded-2xl p-3.5 text-xs space-y-1 text-slate-700"></div>
+
+        <a id="btnWhatsappRetorno" href="#" target="_blank"
+          class="block w-full py-3.5 rounded-2xl bg-[#25D366] hover:bg-[#1ebe5b] text-white font-extrabold text-sm text-center shadow-lg shadow-emerald-500/25 transition">
+          Confirmar también por WhatsApp
+        </a>
+
+        <button id="btnNuevoRetorno" type="button"
+          class="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-[#082022] font-bold text-xs transition">
+          Hacer otra solicitud
+        </button>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- PESTAÑA: MIS FACTURAS (CONSULTA PRIVADA)                            -->
+    <!-- =================================================================== -->
+    <section id="tabConsultar" class="pasajeroTabPanel hidden p-4 space-y-3">
+      <div class="px-1">
+        <h2 class="text-base font-extrabold text-[#082022]">¿Ya está tu factura? 🔎</h2>
+        <p class="text-[11px] text-slate-500">
+          Escribe <b>tu WhatsApp, correo</b> o tu <b>código de ticket</b> (<span class="font-bold text-[#082022]">SH-XXXXXX</span>). Por privacidad solo verás tus propios comprobantes.
         </p>
       </div>
 
-      <div class="space-y-3">
-        <div>
-          <label class="block text-[11px] font-bold uppercase text-slate-600 mb-1">Tu WhatsApp, Correo o Código de Ticket <span class="text-rose-600">*</span></label>
-          <input id="consultaLlaveInput" type="text" placeholder="Ej. 984123456, correo@empresa.com o SH-4821" class="w-full rounded-xl bg-[#f8fafa] border border-slate-300 px-3 py-2.5 text-xs font-semibold text-[#082022] focus:border-[#082022] focus:outline-none" />
+      <div class="paso space-y-2.5">
+        <div class="relative">
+          <span class="absolute left-3 top-1/2 -translate-y-1/2 text-base">🔍</span>
+          <input id="consultaLlaveInput" type="text" placeholder="984123456, correo o SH-4821AB" class="campo pl-10" />
         </div>
-
-        <div>
-          <label class="block text-[11px] font-bold uppercase text-slate-600 mb-1">Filtrar por RUC de Empresa (Opcional)</label>
-          <input id="consultaRucInput" type="text" maxlength="11" inputmode="numeric" placeholder="Opcional: 11 dígitos del RUC" class="w-full rounded-xl bg-[#f8fafa] border border-slate-300 px-3 py-2 text-xs text-[#082022] focus:border-[#082022] focus:outline-none" />
-        </div>
-
+        <input id="consultaRucInput" type="text" maxlength="11" inputmode="numeric" placeholder="RUC de la empresa (opcional)" class="campo text-xs" />
         <button id="btnBuscarMisFacturas" type="button"
           class="w-full py-3 rounded-2xl bg-[#082022] hover:bg-[#0e3336] active:scale-[0.99] text-white font-extrabold text-xs shadow-md transition">
           Buscar mis comprobantes
@@ -407,20 +537,38 @@
       </div>
 
       <div id="resultadosConsultaBox" class="space-y-2.5 pt-1">
-        <p class="text-[11px] text-slate-500 text-center py-3">
-          Ingresa tus datos arriba para verificar si tu factura está en proceso o ya fue emitida.
-        </p>
+        <div class="text-center py-4 space-y-1">
+          <div class="text-3xl">📄</div>
+          <p class="text-[11px] text-slate-500">Aquí aparecerán tus facturas y en qué paso van.</p>
+        </div>
       </div>
     </section>
 
+    </main>
+
+    <!-- Consejos y pie de página -->
+    <div class="bg-gradient-to-r from-amber-50 to-yellow-50 border border-amber-200 rounded-2xl px-4 py-3 flex items-center gap-3">
+      <span class="text-xl shrink-0">💡</span>
+      <p id="txtConsejo" class="text-[11px] font-semibold text-amber-900 transition-opacity duration-300">¿Sabías que tu factura llega directo a tu WhatsApp?</p>
+    </div>
+
+    <footer class="text-center space-y-1 pb-4">
+      <a id="linkAyudaWa" href="#" target="_blank" class="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#082022] bg-white border border-slate-200 px-3 py-1.5 rounded-full shadow-sm hover:shadow">
+        💬 ¿Necesitas ayuda? Escríbenos
+      </a>
+      <p class="text-[10px] text-slate-400">Señor de Huanca Espinar S.A.C. • Espinar, Cusco 🏔️<br>Viaja seguro, viaja con nosotros</p>
+    </footer>
   </div>
 
   <!-- Mensaje emergente al escanear el QR de una unidad bloqueada -->
   <div id="modalAvisoBloqueo" class="hidden fixed inset-0 bg-[#082022]/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-    <div class="bg-white w-full max-w-sm rounded-3xl overflow-hidden shadow-2xl">
-      <div class="bg-rose-600 px-5 py-3.5">
-        <span class="text-[10px] font-extrabold uppercase tracking-wider text-rose-100">Aviso importante</span>
-        <h3 id="tituloAvisoBloqueo" class="text-base font-extrabold text-white">Conductor con pagos pendientes</h3>
+    <div class="bg-white w-full max-w-sm rounded-3xl overflow-hidden shadow-2xl pop">
+      <div class="bg-gradient-to-r from-rose-600 to-rose-500 px-5 py-4 flex items-center gap-3">
+        <span class="text-3xl">⚠️</span>
+        <div>
+          <span class="text-[10px] font-extrabold uppercase tracking-wider text-rose-100">Aviso importante</span>
+          <h3 id="tituloAvisoBloqueo" class="text-base font-extrabold text-white">Conductor con pagos pendientes</h3>
+        </div>
       </div>
       <div class="p-5 space-y-3 text-xs text-slate-700">
         <p>Esta unidad tiene pagos pendientes con la empresa. <b>La única forma de recibir tu factura es pagar a la cuenta de Señor de Huanca Espinar S.A.C.</b></p>
@@ -462,13 +610,13 @@
 
     document.getElementById("lblCuentaSacInfo").textContent =
       `Yape S.A.C.: ${EMPRESA_CONFIG.yapeEmpresa} • ${EMPRESA_CONFIG.cuentaBCP}`;
+    document.getElementById("linkAyudaWa").href =
+      linkWhatsapp(EMPRESA_CONFIG.whatsappCentral, "Hola, tengo una consulta sobre el servicio de Señor de Huanca.");
 
     function activarTab(tabId) {
       document.querySelectorAll(".pasajeroTabBtn").forEach(b => {
         const activo = b.dataset.tab === tabId;
-        b.className = activo
-          ? "pasajeroTabBtn py-2 px-2 rounded-xl text-[11px] font-extrabold bg-[#082022] text-white shadow-xs transition text-center"
-          : "pasajeroTabBtn py-2 px-2 rounded-xl text-[11px] font-bold text-slate-600 hover:bg-white transition text-center";
+        b.className = activo ? "pasajeroTabBtn tab-on" : "pasajeroTabBtn tab-off";
       });
       document.querySelectorAll(".pasajeroTabPanel").forEach(p => p.classList.add("hidden"));
       document.getElementById(tabId).classList.remove("hidden");
@@ -794,12 +942,8 @@
     document.querySelectorAll(".pasPagoBtn").forEach(btn => {
       btn.addEventListener("click", () => {
         pagoSeleccionado = btn.dataset.pago;
-        document.querySelectorAll(".pasPagoBtn").forEach(b => {
-          b.classList.remove("border-2", "border-[#082022]", "bg-emerald-50/60");
-          b.classList.add("border-slate-300", "bg-[#f8fafa]");
-        });
-        btn.classList.remove("border-slate-300", "bg-[#f8fafa]");
-        btn.classList.add("border-2", "border-[#082022]", "bg-emerald-50/60");
+        document.querySelectorAll(".pasPagoBtn").forEach(b => b.classList.remove("pago-on"));
+        btn.classList.add("pago-on");
         document.getElementById("pasOperacionBox").classList.toggle("hidden", !pagoSeleccionado.startsWith("empresa"));
       });
     });
@@ -1083,14 +1227,32 @@
           `Hola Central S.A.C., consulto por mi factura ${ticket} (RUC ${s.ruc} - S/ ${monto}).`
         );
 
+        // Línea de tiempo visual: Recibida → En proceso / Verificando pago → Emitida
+        const pasoActual = emitida ? 3 : 2;
+        const pasos = ["Recibida", porVerificar || rechazada ? "Verificando pago" : "En proceso", rechazada ? "Pago no recibido" : "Emitida"];
+        const linea = pasos.map((t, i) => {
+          const n = i + 1;
+          const hecho = n < pasoActual || (n === pasoActual && emitida);
+          const actual = n === pasoActual && !emitida;
+          const error = rechazada && n === 3;
+          const circulo = error ? "bg-rose-500 text-white" : hecho ? "bg-emerald-500 text-white" : actual ? "bg-amber-400 text-[#082022] animate-pulse" : "bg-slate-200 text-slate-400";
+          return `
+            <div class="flex-1 flex flex-col items-center text-center">
+              <span class="w-6 h-6 rounded-full ${circulo} text-[11px] font-extrabold flex items-center justify-center">${error ? "✕" : hecho ? "✓" : n}</span>
+              <span class="text-[9px] font-bold mt-1 ${error ? "text-rose-600" : hecho || actual ? "text-[#082022]" : "text-slate-400"}">${t}</span>
+            </div>`;
+        }).join(`<span class="flex-1 h-0.5 bg-slate-200 mt-3 -mx-3"></span>`);
+
         return `
-          <div class="bg-[#f8fafa] border ${colorBorde} rounded-2xl p-3.5 space-y-2">
+          <div class="bg-white border-2 ${colorBorde} rounded-2xl p-3.5 space-y-2.5 shadow-sm">
             <div class="flex items-center justify-between gap-2">
               <span class="text-[11px] font-extrabold text-slate-600">${ticket} • ${s.fechaTexto || ""}</span>
               <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${colorBadge}">
                 ${etiqueta}
               </span>
             </div>
+
+            <div class="flex items-start px-1 pt-1">${linea}</div>
 
             <div>
               <div class="text-xs font-extrabold text-[#082022]">${s.razonSocial}</div>
@@ -1115,6 +1277,93 @@
     }
 
     document.getElementById("btnBuscarMisFacturas").addEventListener("click", ejecutarConsultaPrivada);
+  </script>
+
+  <!-- Detalles visuales (solo apariencia; no cambian el funcionamiento del portal) -->
+  <script>
+    (function () {
+      const $ = (id) => document.getElementById(id);
+
+      // Saludo según la hora
+      const h = new Date().getHours();
+      $("txtSaludo").textContent = h < 12 ? "¡Buenos días! ☀️" : h < 19 ? "¡Buenas tardes! 🌤️" : "¡Buenas noches! 🌙";
+
+      // Iniciales del conductor en su avatar
+      new MutationObserver(() => {
+        const nombre = $("txtChoferQr").textContent.trim();
+        if (!nombre || nombre === "—") return;
+        const p = nombre.split(/\s+/);
+        $("avatarChofer").textContent = (p[0][0] + (p[1] ? p[1][0] : "")).toUpperCase();
+      }).observe($("txtChoferQr"), { childList: true, characterData: true, subtree: true });
+
+      // Barra de avance del formulario de factura
+      function progreso() {
+        const empresaOk = $("pasEmpresaSelect").value !== "OTRO" ||
+          ($("pasCustomRuc").value.replace(/\D/g, "").length === 11 && $("pasCustomRazon").value.trim().length >= 3);
+        const contactoOk = $("pasContactoInput").value.trim().length >= 6;
+        const viajeOk = parseFloat($("pasMontoInput").value) > 0 &&
+          ($("pasRutaSelect").value !== "OTRO" || $("pasCustomRuta").value.trim().length > 0);
+        const pagoBtn = document.querySelector(".pasPagoBtn.pago-on");
+        const pagoOk = !!pagoBtn && (!pagoBtn.dataset.pago.startsWith("empresa") || $("pasOperacionInput").value.trim().length > 0);
+        const n = [empresaOk, contactoOk, viajeOk, pagoOk].filter(Boolean).length;
+        $("barraProgresoFactura").style.width = (n * 25) + "%";
+        $("txtProgresoFactura").textContent = n === 4 ? "¡Todo listo! 🚀" : `${n} de 4`;
+      }
+      const form = $("formFacturaBody");
+      ["input", "change"].forEach(ev => form.addEventListener(ev, progreso));
+      form.addEventListener("click", () => setTimeout(progreso, 0));
+      progreso();
+
+      // Confeti al terminar una solicitud
+      function confeti() {
+        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+        const c = document.createElement("canvas");
+        c.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:60";
+        c.width = innerWidth; c.height = innerHeight;
+        document.body.appendChild(c);
+        const ctx = c.getContext("2d");
+        const colores = ["#10b981", "#facc15", "#c5b496", "#14504f", "#f472b6", "#38bdf8"];
+        const piezas = Array.from({ length: 120 }, () => ({
+          x: c.width / 2 + (Math.random() - .5) * 80, y: c.height * .35,
+          vx: (Math.random() - .5) * 9, vy: -Math.random() * 9 - 3,
+          r: Math.random() * 6 + 3, g: Math.random() * Math.PI, col: colores[Math.floor(Math.random() * colores.length)]
+        }));
+        let t = 0;
+        (function frame() {
+          ctx.clearRect(0, 0, c.width, c.height);
+          piezas.forEach(p => {
+            p.vy += .25; p.x += p.vx; p.y += p.vy; p.g += .2;
+            ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.g);
+            ctx.fillStyle = p.col; ctx.fillRect(-p.r / 2, -p.r / 4, p.r, p.r / 2); ctx.restore();
+          });
+          if (++t < 110) requestAnimationFrame(frame); else c.remove();
+        })();
+      }
+      ["exitoFacturaBody", "exitoRetornoBody"].forEach(id => {
+        const el = $(id);
+        let estabaOculto = el.classList.contains("hidden");
+        new MutationObserver(() => {
+          const oculto = el.classList.contains("hidden");
+          if (estabaOculto && !oculto) confeti();
+          estabaOculto = oculto;
+        }).observe(el, { attributes: true, attributeFilter: ["class"] });
+      });
+
+      // Consejos que van cambiando
+      const consejos = [
+        "¿Sabías que tu factura llega directo a tu WhatsApp?",
+        "Guarda tu código de ticket: con él ves en qué paso va tu factura.",
+        "¿Necesitas volver? Pide tu movilidad y te asignamos una unidad cercana.",
+        "Todas nuestras unidades tienen su QR: así tu viaje queda registrado.",
+        "Viaja tranquilo: conductores identificados y unidades verificadas. 🚕"
+      ];
+      let i = 0;
+      setInterval(() => {
+        const el = $("txtConsejo");
+        el.style.opacity = 0;
+        setTimeout(() => { i = (i + 1) % consejos.length; el.textContent = consejos[i]; el.style.opacity = 1; }, 300);
+      }, 6000);
+    })();
   </script>
 
 </body>
