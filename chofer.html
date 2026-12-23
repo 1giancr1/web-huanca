@@ -1549,8 +1549,9 @@
       document.getElementById("lblMetaObjetivo").textContent = `de S/ ${meta.toFixed(2)}`;
       document.getElementById("barraMeta").style.width = `${pct}%`;
       document.getElementById("barraMeta").className = `h-full transition-all duration-300 ${falta === 0 ? "bg-emerald-600" : "bg-amber-500"}`;
+      const premioYa = misPremios.some(p => p.mes === mes);
       const txtFalta = falta === 0
-        ? `🎉 ¡Meta cumplida! Tu premio se genera al cierre del mes.`
+        ? (premioYa ? `🎉 ¡Meta cumplida! Tu premio ya está abajo.` : `🎉 ¡Meta cumplida! Tu premio se genera al cierre del mes.`)
         : `Te faltan S/ ${falta.toFixed(2)} para tu tanqueo gratis.`;
       document.getElementById("txtMetaFalta").textContent = txtFalta;
       const pend = document.getElementById("txtMetaPendiente");
@@ -1606,7 +1607,7 @@
                 <span class="w-7 text-center font-extrabold text-sm">${medalla(i)}</span>
                 <div class="min-w-0">
                   <div class="font-extrabold text-[#082022] truncate">${esc(f.chofer)}${soyYo ? " (tú)" : ""}</div>
-                  <div class="text-[10px] text-slate-500">Unidad #${esc(f.numero)} • ${f.viajes} viaje(s) facturado(s)${f.alDia ? "" : " • con deuda vencida"}</div>
+                  <div class="text-[10px] text-slate-500">Unidad #${esc(f.numero)} • ${f.viajes} viaje(s) facturado(s)${f.alDia ? "" : " • bloqueado por deuda"}</div>
                 </div>
               </div>
               <span class="font-extrabold text-[#082022] shrink-0">${f.puntos} pts</span>
@@ -1702,6 +1703,7 @@
           snap.forEach(d => misPremios.push({ id: d.id, ...d.data() }));
           misPremios.sort((a, b) => String(b.mes).localeCompare(String(a.mes)));
           renderPremios();
+          renderMeta();
         });
 
         if (unsubAbonos) unsubAbonos();

@@ -496,7 +496,7 @@
       estadoBloqueo, textoSaldo, escribirMovimientoTx, refOperacion, normalizarOperacion,
       linkWhatsapp, tsMs, r2, setDoc, getDoc, generarTicket, DIA_MS,
       mesClave, mesAnterior, nombreMes, claveComprobante, estadoGasto, mesDeGasto,
-      programaConDefaults, estadoPremio, esc
+      programaConDefaults, estadoPremio, esc, ENTORNO
     } from "./firebase-config.js";
 
     let solicitudes = [];
@@ -569,6 +569,7 @@
         renderFlota();
         renderRetornos(); // la lista de unidades disponibles para retorno depende de la deuda actual
         actualizarRanking();
+        renderPremios(); // "Liberar premio" depende de si la unidad sigue bloqueada
       });
 
       onSnapshot(query(collection(db, "solicitudes"), orderBy("createdAt", "desc")), (snap) => {
@@ -1531,6 +1532,12 @@
       const avisos = [];
       if (mes === mesClave()) avisos.push(`${nombreMes(mes)} aún no termina`);
       if (mes > mesClave()) { msg.textContent = "Ese mes todavía no empieza."; return; }
+      // Cerrar el mes en curso congelaría el ranking antes de tiempo (solo se permite en pruebas)
+      if (mes === mesClave() && ENTORNO !== "pruebas") {
+        msg.className = "text-[11px] font-bold text-amber-700";
+        msg.textContent = `Podrás generar los premios de ${nombreMes(mes)} cuando el mes termine.`;
+        return;
+      }
       const pendientes = filas.reduce((a, f) => a + (f.gastosPend > 0 ? 1 : 0), 0);
       if (pendientes) avisos.push(`hay comprobantes por revisar en ${pendientes} unidad(es)`);
       if (avisos.length && confirmarGeneracion !== mes) {
