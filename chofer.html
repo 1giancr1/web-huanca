@@ -22,7 +22,8 @@
     @keyframes acercar { from { transform: scale(1.02); } to { transform: scale(1.12); } }
     .vidrio { background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.22); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
     /* Al iniciar turno el encabezado se compacta */
-    .hero.compacto .hero-cuerpo { min-height: 190px; }
+    .hero.compacto .hero-cuerpo { min-height: 170px; }
+    .hero.compacto .solo-grande { display: none; }
     .hero-cuerpo { min-height: 300px; transition: min-height .6s cubic-bezier(.2,.7,.2,1); }
 
     @keyframes subir { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
@@ -103,7 +104,7 @@
         </div>
 
         <div class="space-y-3">
-          <div class="flex items-center gap-1.5 text-[11px] font-semibold text-[#e7dcc6] revelar d1">
+          <div class="solo-grande flex items-center gap-1.5 text-[11px] font-semibold text-[#e7dcc6] revelar d1">
             <svg class="w-3.5 h-3.5"><use href="#i-pin"/></svg>
             Espinar · Cusco
           </div>
@@ -111,7 +112,7 @@
             <p id="txtSaludoChofer" class="text-sm font-semibold text-[#e7dcc6]">Hola</p>
             <h1 id="txtTituloHero" class="text-[1.6rem] leading-[1.15] font-extrabold tracking-tight">Portal del Conductor</h1>
           </div>
-          <div class="flex items-center gap-2.5 revelar d3">
+          <div class="solo-grande flex items-center gap-2.5 revelar d3">
             <div class="w-9 h-9 rounded-xl overflow-hidden bg-[#0c2b2e] border border-white/25 flex items-center justify-center shrink-0">
               <img src="./logo.png" alt="Logo" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" class="w-full h-full object-contain" />
               <span style="display:none" class="text-[10px] font-extrabold text-[#c5b496]">SH</span>
