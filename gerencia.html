@@ -756,6 +756,7 @@
             token: generarTokenSeguimiento(), estado: "asignado", creadoMs: Date.now(), inicioMs: null, finMs: null,
             ultimaPos: null, actualizadoMs: Date.now(), puntos: 0,
             retornoId: id, recojo: actual.origen || "", destino: actual.destino || "",
+            recojoPos: actual.recojoPos || null, pasajeroContacto: actual.contacto || "", fase: null,
             horario: String(actual.horaContacto || "").split("•")[0].trim(), pasajero: actual.empresa || "", notas: actual.notas || ""
           });
           tx.update(refRet, { estado: "asignado", unidadAsignada: num, servicioId: refSrv.id });
@@ -1778,7 +1779,9 @@
 
       document.getElementById("listaEnServicio").innerHTML = vivos.length ? vivos.map(s => {
         const p = s.ultimaPos;
-        const estado = s.estado === "asignado" ? "Asignado, esperando inicio" : !p ? "Iniciando…" : (ahora - p.ms > 60000 ? `Sin señal ${haceTxt(ahora - p.ms)}` : `En vivo · ${haceTxt(ahora - p.ms)}`);
+        const FASE = { recojo: "yendo al recojo", en_punto: "en el punto de recojo", destino: "llevando al pasajero" };
+        const estado = (s.estado === "asignado" ? "Asignado, esperando inicio" : !p ? "Iniciando…" : (ahora - p.ms > 60000 ? `Sin señal ${haceTxt(ahora - p.ms)}` : `En vivo · ${haceTxt(ahora - p.ms)}`))
+          + (s.estado === "activo" && FASE[s.fase] ? ` · ${FASE[s.fase]}` : "");
         return `
           <div class="border border-slate-200 rounded-2xl p-3 bg-[#f8fafa] space-y-1.5">
             <div class="flex items-center justify-between gap-2">

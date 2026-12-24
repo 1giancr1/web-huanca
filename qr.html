@@ -448,6 +448,10 @@
                   <option value="OTRO">Otro punto de recojo...</option>
                 </select>
                 <input id="retOrigenCustom" type="text" placeholder="Escribe la dirección o punto exacto" class="hidden mt-2 campo" />
+                <button id="btnMiUbicacion" type="button" class="mt-2 w-full flex items-center justify-center gap-1.5 py-2 rounded-xl border border-dashed border-[#14504f]/50 text-[#14504f] text-[11px] font-bold hover:bg-[#f2f8f7] transition">
+                  <svg class="w-3.5 h-3.5"><use href="#i-pin"/></svg> Usar mi ubicación actual (recojo exacto)
+                </button>
+                <p id="txtMiUbicacion" class="hidden mt-1 text-[10px] font-semibold"></p>
               </div>
               <div>
                 <label class="etiqueta">Destino</label>
@@ -810,6 +814,25 @@
     retOrigenSelect.addEventListener("change", () => {
       retOrigenCustom.classList.toggle("hidden", retOrigenSelect.value !== "OTRO");
     });
+
+    // Ubicación exacta de recojo (opcional): el chofer navega directo a este punto
+    let recojoPos = null;
+    document.getElementById("btnMiUbicacion").addEventListener("click", () => {
+      const txt = document.getElementById("txtMiUbicacion");
+      const btnUb = document.getElementById("btnMiUbicacion");
+      txt.classList.remove("hidden");
+      if (!("geolocation" in navigator)) { txt.className = "mt-1 text-[10px] font-semibold text-rose-600"; txt.textContent = "Tu celular no permite compartir la ubicación."; return; }
+      txt.className = "mt-1 text-[10px] font-semibold text-slate-500"; txt.textContent = "Buscando tu ubicación…";
+      navigator.geolocation.getCurrentPosition((p) => {
+        recojoPos = { lat: Math.round(p.coords.latitude * 1e6) / 1e6, lng: Math.round(p.coords.longitude * 1e6) / 1e6, acc: Math.round(p.coords.accuracy) };
+        txt.className = "mt-1 text-[10px] font-semibold text-emerald-700";
+        txt.textContent = `✓ Ubicación lista (precisión ±${recojoPos.acc} m). El conductor llegará a este punto.`;
+        btnUb.classList.add("bg-[#f2f8f7]");
+      }, () => {
+        txt.className = "mt-1 text-[10px] font-semibold text-rose-600";
+        txt.textContent = "No diste permiso para usar tu ubicación. Igual puedes pedir la movilidad con el punto de recojo elegido.";
+      }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 30000 });
+    });
     retDestinoSelect.addEventListener("change", () => {
       retDestinoCustom.classList.toggle("hidden", retDestinoSelect.value !== "OTRO");
     });
@@ -860,6 +883,8 @@
         empresa: `${empresa} (${pasajeros})`,
         pasajeros,
         notas,
+        // Punto exacto de recojo si el pasajero compartió su ubicación (para la navegación del chofer)
+        recojoPos: recojoPos || null,
         estado: "pendiente",
         unidadAsignada: "",
         fechaTexto: new Date().toLocaleString("es-PE"),
@@ -912,6 +937,9 @@
     });
 
     document.getElementById("btnNuevoRetorno").addEventListener("click", () => {
+      recojoPos = null;
+      document.getElementById("txtMiUbicacion").classList.add("hidden");
+      document.getElementById("btnMiUbicacion").classList.remove("bg-[#f2f8f7]");
       document.getElementById("exitoRetornoBody").classList.add("hidden");
       document.getElementById("formRetornoBody").classList.remove("hidden");
     });

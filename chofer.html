@@ -9,6 +9,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     body { font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif; background: #eef2f1; }
@@ -193,6 +195,11 @@
             </div>
           </div>
           <p id="srvMsg" class="hidden text-[11px] font-semibold rounded-xl px-3 py-2"></p>
+          <!-- Navegación del servicio: mapa y pasos (recojo → llegada → destino) -->
+          <div id="srvMapaBox" class="hidden rounded-2xl overflow-hidden border border-slate-200">
+            <div id="srvMapa" style="height: 210px; z-index: 0;"></div>
+          </div>
+          <div id="srvNav" class="hidden"></div>
           <div id="srvEnlaceBox" class="hidden bg-[#f6f9f8] border border-slate-200 rounded-2xl p-3 space-y-2">
             <p class="text-[11px] font-bold text-[#082022]">Enlace de seguimiento para el pasajero</p>
             <p id="srvEnlace" class="text-[10px] text-slate-500 break-all"></p>

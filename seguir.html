@@ -120,7 +120,7 @@
     function iconoTaxi(clase = "") {
       return L.divIcon({ className: "", html: `<div class="taxi-marcador ${clase}"><div class="halo"></div>${svgTaxi}</div>`, iconSize: [46, 46], iconAnchor: [23, 23] });
     }
-    let marcador = null, marcadorAprox = null, lineaAprox = null, marcadorPasajero = null;
+    let marcador = null, marcadorAprox = null, lineaAprox = null, marcadorPasajero = null, marcadorRecojo = null;
     const recorrido = L.polyline([], { color: "#14504f", weight: 5, opacity: .75, lineJoin: "round" }).addTo(mapa);
 
     // Seguir al taxi salvo que la persona mueva el mapa
@@ -231,15 +231,34 @@
           ? "La zona no tiene cobertura. Te mostramos una posición aproximada según su última velocidad; se actualizará al recuperar la señal."
           : "La zona no tiene cobertura. El taxi aparecerá de nuevo al recuperar la señal.", "alerta");
       } else {
-        chip("En camino", "bg-emerald-400/20 border border-emerald-300/40 text-emerald-100");
         const vel = p.vel != null && p.vel >= 0 ? ` · ${Math.round(p.vel * 3.6)} km/h` : "";
-        caja("Tu taxi está en camino", `Ubicación actualizada ${haceTexto(edad)}${vel}`, "ok");
+        const act = `actualizado ${haceTexto(edad)}${vel}`;
+        if (s.fase === "recojo") {
+          chip("Va hacia ti", "bg-emerald-400/20 border border-emerald-300/40 text-emerald-100");
+          caja("Tu taxi va hacia ti", `${s.recojo ? `Recojo: ${s.recojo} · ` : ""}${act}`, "ok");
+        } else if (s.fase === "en_punto") {
+          chip("Llegó", "bg-emerald-400/20 border border-emerald-300/40 text-emerald-100");
+          caja("Tu taxi llegó al punto de recojo", `Te espera${s.recojo ? ` en ${s.recojo}` : ""}: Unidad #${s.unidadNumero}, placa ${s.placa}.`, "ok");
+        } else if (s.fase === "destino") {
+          chip("En viaje", "bg-emerald-400/20 border border-emerald-300/40 text-emerald-100");
+          caja("Rumbo a tu destino", `${s.destino ? `Destino: ${s.destino} · ` : ""}${act}`, "ok");
+        } else {
+          chip("En camino", "bg-emerald-400/20 border border-emerald-300/40 text-emerald-100");
+          caja("Tu taxi está en camino", `Ubicación ${act}`, "ok");
+        }
       }
       if (seguir) mapa.panTo(referencia, { animate: !reducido });
 
-      // Distancia y tiempo estimado hasta el pasajero (si compartió su ubicación)
-      if (posPasajero) {
-        const metros = L.latLng(referencia).distanceTo(posPasajero) * 1.3;   // factor por curvas del camino
+      // Punto de recojo en el mapa (mientras el taxi va a buscar al pasajero)
+      const mostrarRecojo = s.recojoPos && s.fase !== "destino";
+      if (mostrarRecojo && !marcadorRecojo) marcadorRecojo = L.marker([s.recojoPos.lat, s.recojoPos.lng], { icon: L.divIcon({ className: "", html: '<div style="width:16px;height:16px;border-radius:50%;background:#059669;border:3px solid #fff;box-shadow:0 0 0 5px rgba(5,150,105,.2)"></div>', iconSize: [16, 16], iconAnchor: [8, 8] }) }).addTo(mapa).bindTooltip("Recojo");
+      if (!mostrarRecojo && marcadorRecojo) { mapa.removeLayer(marcadorRecojo); marcadorRecojo = null; }
+
+      // Distancia y tiempo estimado: hasta el pasajero (si compartió su ubicación) o hasta el punto de recojo
+      const destinoEta = posPasajero || (s.fase === "recojo" && s.recojoPos ? L.latLng(s.recojoPos.lat, s.recojoPos.lng) : null);
+      if (s.fase === "en_punto" || s.fase === "destino") $("cajaDistancia").classList.add("hidden");
+      else if (destinoEta) {
+        const metros = L.latLng(referencia).distanceTo(destinoEta) * 1.3;   // factor por curvas del camino
         const kmh = Math.max(25, (p.vel || 0) * 3.6);
         const min = Math.max(1, Math.round(metros / 1000 / kmh * 60));
         $("txtDistancia").textContent = metros < 80 ? "Tu taxi está llegando" : `Está a ~${kmTexto(metros)} · llega en ~${min} min`;
