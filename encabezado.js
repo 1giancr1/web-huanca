@@ -104,8 +104,11 @@
       const vx = clave[i - 1][0];
       const tramo = pts.filter(p => p[0] >= vx && p[0] <= px);
       if (tramo.length < 2) continue;
-      const pie = px - (px - vx) * .18;
-      d += camino(tramo) + ` L${f(pie)},${H} L${f(vx)},${H} Z `;
+      // Cara en sombra: entre la ladera izquierda, el "lomo" que baja del pico y una línea
+      // inclinada desde el valle (sin bordes verticales duros)
+      const lomo = px - (px - vx) * .1;
+      const desdeValle = vx + (px - vx) * .45;
+      d += camino(tramo) + ` L${f(lomo)},${H} L${f(desdeValle)},${H} Z `;
     }
     return d;
   }
@@ -130,9 +133,9 @@
   <svg class="capa" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
     <defs>
       <filter id="roca" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
-        <feTurbulence type="fractalNoise" baseFrequency=".018 .055" numOctaves="4" seed="7" result="ruido"/>
-        <feDiffuseLighting in="ruido" surfaceScale="4" lighting-color="#fff" result="luz"><feDistantLight azimuth="330" elevation="40"/></feDiffuseLighting>
-        <feComposite in="SourceGraphic" in2="luz" operator="arithmetic" k1=".75" k2=".42" k3="0" k4="0" result="tex"/>
+        <feTurbulence type="fractalNoise" baseFrequency=".022 .04" numOctaves="5" seed="7" result="ruido"/>
+        <feDiffuseLighting in="ruido" surfaceScale="2.6" lighting-color="#fff" result="luz"><feDistantLight azimuth="330" elevation="45"/></feDiffuseLighting>
+        <feComposite in="SourceGraphic" in2="luz" operator="arithmetic" k1=".55" k2=".56" k3="0" k4="0" result="tex"/>
         <feComposite in="tex" in2="SourceAlpha" operator="in"/>
       </filter>
       <filter id="rocaSuave" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
@@ -148,6 +151,7 @@
       <linearGradient id="gSombra" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#03161a" stop-opacity=".55"/><stop offset="1" stop-color="#03161a" stop-opacity="0"/></linearGradient>
       <linearGradient id="gBruma" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9c8a4" stop-opacity="0"/><stop offset=".55" stop-color="#d9c8a4" stop-opacity=".16"/><stop offset="1" stop-color="#d9c8a4" stop-opacity="0"/></linearGradient>
       <linearGradient id="gContraluz" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f4c983" stop-opacity="0"/><stop offset="1" stop-color="#f4c983" stop-opacity=".22"/></linearGradient>
+      <filter id="difuso" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="1.6"/></filter>
       <clipPath id="cLejos"><path d="${cerrado(lejos)}"/></clipPath>
       <clipPath id="cMedio"><path d="${cerrado(medio)}"/></clipPath>
       <clipPath id="cCerca"><path d="${cerrado(cerca)}"/></clipPath>
@@ -158,7 +162,7 @@
       <path d="${cerrado(lejos)}" fill="url(#gLejos)"/>
       <path d="${nieve(lejos, 64, 5)}" fill="url(#gNieve)" clip-path="url(#cLejos)"/>
     </g>
-    <path d="${sombras(claveLejos, lejos)}" fill="url(#gSombra)" clip-path="url(#cLejos)" opacity=".75"/>
+    <g clip-path="url(#cLejos)"><path d="${sombras(claveLejos, lejos)}" fill="url(#gSombra)" filter="url(#difuso)" opacity=".7"/></g>
     <rect x="-20" y="0" width="${W + 40}" height="${H}" fill="url(#gContraluz)" clip-path="url(#cLejos)"/>
     <rect x="-20" y="66" width="${W + 40}" height="44" fill="url(#gBruma)"/>
 
@@ -166,7 +170,7 @@
     <g filter="url(#roca)">
       <path d="${cerrado(medio)}" fill="url(#gMedio)"/>
     </g>
-    <path d="${sombras(claveMedio, medio)}" fill="url(#gSombra)" clip-path="url(#cMedio)" opacity=".85"/>
+    <g clip-path="url(#cMedio)"><path d="${sombras(claveMedio, medio)}" fill="url(#gSombra)" filter="url(#difuso)" opacity=".75"/></g>
     <rect x="-20" y="0" width="${W + 40}" height="${H}" fill="url(#gContraluz)" clip-path="url(#cMedio)" opacity=".7"/>
     <rect x="-20" y="100" width="${W + 40}" height="40" fill="url(#gBruma)" opacity=".8"/>
 
