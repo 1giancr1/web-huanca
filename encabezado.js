@@ -75,110 +75,92 @@
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
   }
-  // Cresta montañosa natural a partir de puntos clave (desplazamiento del punto medio)
-  function cresta(clave, aspereza, iter, semilla) {
-    const r = azar(semilla);
-    let pts = clave.map(p => [p[0], p[1]]);
-    let amp = aspereza;
-    for (let k = 0; k < iter; k++) {
-      const nuevos = [pts[0]];
-      for (let i = 0; i < pts.length - 1; i++) {
-        const a = pts[i], b = pts[i + 1];
-        const largo = Math.hypot(b[0] - a[0], b[1] - a[1]);
-        nuevos.push([(a[0] + b[0]) / 2 + (r() - .5) * largo * .08, (a[1] + b[1]) / 2 + (r() - .5) * largo * amp], b);
-      }
-      pts = nuevos; amp *= .58;
-    }
-    return pts;
-  }
   const f = n => n.toFixed(1);
-  const camino = pts => pts.map((p, i) => (i ? "L" : "M") + f(p[0]) + "," + f(p[1])).join(" ");
-  const cerrado = pts => camino(pts) + ` L${W + 20},${H} L-20,${H} Z`;
-
-  // Caras en sombra (la luz viene del sol, a la derecha): ladera izquierda de cada pico
-  function sombras(clave, pts, intensidad) {
-    let d = "";
-    for (let i = 1; i < clave.length - 1; i++) {
-      const [px, py] = clave[i];
-      if (!(py < clave[i - 1][1] && py < clave[i + 1][1])) continue;
-      const vx = clave[i - 1][0];
-      const tramo = pts.filter(p => p[0] >= vx && p[0] <= px);
-      if (tramo.length < 2) continue;
-      // Cara en sombra: entre la ladera izquierda, el "lomo" que baja del pico y una línea
-      // inclinada desde el valle (sin bordes verticales duros)
-      const lomo = px - (px - vx) * .1;
-      const desdeValle = vx + (px - vx) * .45;
-      d += camino(tramo) + ` L${f(lomo)},${H} L${f(desdeValle)},${H} Z `;
-    }
-    return d;
-  }
-  // Nieve en las cumbres que superan la línea de nieve
-  function nieve(pts, linea, semilla) {
-    const r = azar(semilla);
-    const abajo = pts.map(p => [p[0], p[1] < linea ? p[1] + (linea - p[1]) * .82 + r() * 2.2 : p[1]]).reverse();
-    return camino(pts) + " " + abajo.map(p => "L" + f(p[0]) + "," + f(p[1])).join(" ") + " Z";
-  }
 
   // ---------------------------------------------------------------------------
-  // MONTAÑAS
+  // MONTAÑAS (ilustración: laderas curvas, caras con luz y sombra, lomas y arbustos)
+  // La luz viene del sol, a la derecha: las caras izquierdas de cada lomo van en sombra.
   // ---------------------------------------------------------------------------
-  const claveLejos = [[-20,96],[22,72],[58,84],[104,36],[146,74],[186,56],[222,82],[264,42],[302,70],[338,60],[372,84],[420,72]];
-  const claveMedio = [[-20,120],[34,100],[82,112],[128,88],[172,114],[214,98],[252,118],[292,104],[334,122],[372,110],[420,120]];
-  const claveCerca = [[-20,150],[36,138],[92,146],[146,136],[196,150],[236,142],[268,128],[300,119],[340,118],[378,126],[420,134]];
-  const lejos = cresta(claveLejos, .32, 6, 11);
-  const medio = cresta(claveMedio, .26, 6, 23);
-  const cerca = cresta(claveCerca, .12, 5, 37);
+  function arbusto(x, y, s) {
+    return `<g transform="translate(${x},${y}) scale(${s})">
+      <circle cx="-5" cy="-3" r="5" fill="#0f2f2a"/><circle cx="2" cy="-6" r="6.2" fill="#123a33"/><circle cx="8" cy="-2.6" r="4.4" fill="#0f2f2a"/>
+      <circle cx="4" cy="-8.4" r="3.2" fill="#2c6b56" opacity=".85"/><circle cx="9.4" cy="-4.4" r="2.2" fill="#2c6b56" opacity=".75"/>
+      <ellipse cx="1" cy=".6" rx="11" ry="1.6" fill="#061a17" opacity=".45"/>
+    </g>`;
+  }
 
   const capaMontes = `
   <svg class="capa" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
     <defs>
-      <filter id="roca" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
-        <feTurbulence type="fractalNoise" baseFrequency=".022 .04" numOctaves="5" seed="7" result="ruido"/>
-        <feDiffuseLighting in="ruido" surfaceScale="2.6" lighting-color="#fff" result="luz"><feDistantLight azimuth="330" elevation="45"/></feDiffuseLighting>
-        <feComposite in="SourceGraphic" in2="luz" operator="arithmetic" k1=".55" k2=".56" k3="0" k4="0" result="tex"/>
+      <filter id="pasto" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+        <feTurbulence type="fractalNoise" baseFrequency=".06 .11" numOctaves="3" seed="5" result="ruido"/>
+        <feDiffuseLighting in="ruido" surfaceScale="1.6" lighting-color="#fff" result="luz"><feDistantLight azimuth="320" elevation="55"/></feDiffuseLighting>
+        <feComposite in="SourceGraphic" in2="luz" operator="arithmetic" k1=".32" k2=".76" k3="0" k4="0" result="tex"/>
         <feComposite in="tex" in2="SourceAlpha" operator="in"/>
       </filter>
-      <filter id="rocaSuave" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
-        <feTurbulence type="fractalNoise" baseFrequency=".03 .09" numOctaves="3" seed="4" result="ruido"/>
-        <feDiffuseLighting in="ruido" surfaceScale="2.2" lighting-color="#fff" result="luz"><feDistantLight azimuth="330" elevation="48"/></feDiffuseLighting>
-        <feComposite in="SourceGraphic" in2="luz" operator="arithmetic" k1=".55" k2=".55" k3="0" k4="0" result="tex"/>
-        <feComposite in="tex" in2="SourceAlpha" operator="in"/>
-      </filter>
-      <linearGradient id="gLejos" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a8f86"/><stop offset=".6" stop-color="#2d625d"/><stop offset="1" stop-color="#1c4746"/></linearGradient>
-      <linearGradient id="gMedio" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a706a"/><stop offset=".7" stop-color="#1b4a48"/><stop offset="1" stop-color="#12393a"/></linearGradient>
-      <linearGradient id="gCerca" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b5b4f"/><stop offset=".5" stop-color="#163f3d"/><stop offset="1" stop-color="#0a2628"/></linearGradient>
-      <linearGradient id="gNieve" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffaf0"/><stop offset="1" stop-color="#cfdcd7"/></linearGradient>
-      <linearGradient id="gSombra" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#03161a" stop-opacity=".55"/><stop offset="1" stop-color="#03161a" stop-opacity="0"/></linearGradient>
-      <linearGradient id="gBruma" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9c8a4" stop-opacity="0"/><stop offset=".55" stop-color="#d9c8a4" stop-opacity=".16"/><stop offset="1" stop-color="#d9c8a4" stop-opacity="0"/></linearGradient>
-      <linearGradient id="gContraluz" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f4c983" stop-opacity="0"/><stop offset="1" stop-color="#f4c983" stop-opacity=".22"/></linearGradient>
-      <filter id="difuso" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="1.6"/></filter>
-      <clipPath id="cLejos"><path d="${cerrado(lejos)}"/></clipPath>
-      <clipPath id="cMedio"><path d="${cerrado(medio)}"/></clipPath>
-      <clipPath id="cCerca"><path d="${cerrado(cerca)}"/></clipPath>
+      <linearGradient id="gLejana" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3f7a72"/><stop offset="1" stop-color="#24524d"/></linearGradient>
+      <linearGradient id="gLuzPrincipal" x1="0" y1="0" x2=".4" y2="1"><stop offset="0" stop-color="#5fa489"/><stop offset=".45" stop-color="#3d8470"/><stop offset="1" stop-color="#25604f"/></linearGradient>
+      <linearGradient id="gSombraPrincipal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#23574c"/><stop offset="1" stop-color="#173f37"/></linearGradient>
+      <linearGradient id="gLuzLado" x1="0" y1="0" x2=".3" y2="1"><stop offset="0" stop-color="#4f927c"/><stop offset="1" stop-color="#265b4e"/></linearGradient>
+      <linearGradient id="gSombraLado" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1f4c44"/><stop offset="1" stop-color="#153832"/></linearGradient>
+      <linearGradient id="gColinaA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a7d65"/><stop offset="1" stop-color="#1c4c40"/></linearGradient>
+      <linearGradient id="gColinaB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#306c58"/><stop offset="1" stop-color="#173e36"/></linearGradient>
+      <linearGradient id="gColinaC" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#21533f"/><stop offset="1" stop-color="#0e2c27"/></linearGradient>
+      <linearGradient id="gNieve" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbf8f0"/><stop offset="1" stop-color="#dde7e2"/></linearGradient>
+      <linearGradient id="gBruma" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9c8a4" stop-opacity="0"/><stop offset=".55" stop-color="#d9c8a4" stop-opacity=".14"/><stop offset="1" stop-color="#d9c8a4" stop-opacity="0"/></linearGradient>
     </defs>
 
-    <!-- Cordillera lejana nevada -->
-    <g filter="url(#roca)" opacity=".92">
-      <path d="${cerrado(lejos)}" fill="url(#gLejos)"/>
-      <path d="${nieve(lejos, 64, 5)}" fill="url(#gNieve)" clip-path="url(#cLejos)"/>
-    </g>
-    <g clip-path="url(#cLejos)"><path d="${sombras(claveLejos, lejos)}" fill="url(#gSombra)" filter="url(#difuso)" opacity=".7"/></g>
-    <rect x="-20" y="0" width="${W + 40}" height="${H}" fill="url(#gContraluz)" clip-path="url(#cLejos)"/>
-    <rect x="-20" y="66" width="${W + 40}" height="44" fill="url(#gBruma)"/>
+    <!-- Cordillera lejana, difuminada por la distancia -->
+    <path d="M-20,112 C10,100 30,92 52,94 C70,96 80,84 98,78 C112,74 122,82 136,80 C150,78 165,64 182,62 C198,60 210,74 226,76 C246,78 262,66 282,64 C300,62 316,74 332,72 C352,70 370,58 392,60 C404,61 412,66 420,70 L420,180 L-20,180 Z" fill="url(#gLejana)" opacity=".6"/>
+    <rect x="-20" y="70" width="${W + 40}" height="50" fill="url(#gBruma)"/>
 
-    <!-- Cerros medios -->
-    <g filter="url(#roca)">
-      <path d="${cerrado(medio)}" fill="url(#gMedio)"/>
-    </g>
-    <g clip-path="url(#cMedio)"><path d="${sombras(claveMedio, medio)}" fill="url(#gSombra)" filter="url(#difuso)" opacity=".75"/></g>
-    <rect x="-20" y="0" width="${W + 40}" height="${H}" fill="url(#gContraluz)" clip-path="url(#cMedio)" opacity=".7"/>
-    <rect x="-20" y="100" width="${W + 40}" height="40" fill="url(#gBruma)" opacity=".8"/>
+    <g filter="url(#pasto)">
+      <!-- Cerro secundario (izquierda) -->
+      <path d="M-20,150 C4,128 26,104 44,84 C52,75 58,68 64,66 C70,66 76,72 84,82 C98,98 112,116 128,134 L140,150 Z" fill="url(#gLuzLado)"/>
+      <path d="M64,66 C58,68 52,75 44,84 C26,104 4,128 -20,150 L46,150 C52,120 58,92 64,66 Z" fill="url(#gSombraLado)"/>
 
-    <!-- Lomas cercanas (puna) -->
-    <g filter="url(#rocaSuave)">
-      <path d="${cerrado(cerca)}" fill="url(#gCerca)"/>
+      <!-- Cerro de la derecha (detrás de la torre) -->
+      <path d="M236,156 C262,134 290,108 316,84 C330,71 342,60 352,58 C360,58 368,66 378,76 C392,90 404,104 420,116 L420,156 Z" fill="url(#gLuzLado)"/>
+      <path d="M352,58 C342,60 330,71 316,84 C290,108 262,134 236,156 L330,156 C338,120 346,88 352,58 Z" fill="url(#gSombraLado)"/>
+
+      <!-- Montaña principal -->
+      <path d="M40,156 C70,138 96,120 116,100 C132,84 146,62 156,46 C161,37 165,31 168,30 C172,31 177,38 184,48 C196,66 210,86 230,104 C252,124 282,140 318,156 Z" fill="url(#gLuzPrincipal)"/>
+      <path d="M168,30 C165,31 161,37 156,46 C146,62 132,84 116,100 C96,120 70,138 40,156 L150,156 C156,110 163,66 168,30 Z" fill="url(#gSombraPrincipal)"/>
+      <!-- Quebrada en la cara iluminada -->
+      <path d="M184,48 C190,72 202,96 214,120 C222,134 228,146 232,156 L248,156 C240,134 228,110 214,88 C204,72 193,58 184,48 Z" fill="#1f5247" opacity=".45"/>
+      <path d="M196,70 C206,92 220,112 240,132" fill="none" stroke="#1a473e" stroke-width="1.2" opacity=".35"/>
     </g>
-    <path d="${camino(cerca)}" fill="none" stroke="#e9c98f" stroke-opacity=".28" stroke-width=".8"/>
+
+    <!-- Lomos y luz de atardecer en los bordes -->
+    <path d="M168,30 C163,66 156,110 150,156" fill="none" stroke="#9fd2b9" stroke-width=".9" opacity=".35"/>
+    <path d="M156,46 C146,80 128,118 104,156" fill="none" stroke="#7fb79e" stroke-width=".7" opacity=".22"/>
+    <path d="M64,66 C58,92 52,120 46,150" fill="none" stroke="#9fd2b9" stroke-width=".7" opacity=".28"/>
+    <path d="M352,58 C346,88 338,120 330,156" fill="none" stroke="#9fd2b9" stroke-width=".7" opacity=".28"/>
+    <path d="M168,30 C172,31 177,38 184,48 C196,66 210,86 230,104" fill="none" stroke="#f4cf91" stroke-width="1.1" opacity=".45"/>
+    <path d="M352,58 C360,58 368,66 378,76 C392,90 404,104 420,116" fill="none" stroke="#f4cf91" stroke-width="1" opacity=".4"/>
+    <path d="M64,66 C70,66 76,72 84,82 C98,98 112,116 128,134" fill="none" stroke="#f4cf91" stroke-width=".8" opacity=".3"/>
+    <!-- Trazos de pasto en la ladera -->
+    <path d="M192,74 q3,6 5,13 M204,96 q3,5 4,11 M180,86 q2,7 2,14 M218,108 q3,5 5,10 M128,110 q-3,6 -4,12 M140,92 q-2,6 -3,12 M360,84 q3,6 5,12 M84,96 q3,6 4,12" fill="none" stroke="#7dbb9e" stroke-width=".7" stroke-linecap="round" opacity=".3"/>
+
+    <!-- Nieve en la cumbre -->
+    <path d="M168,30 C172,31 177,38 181,45 L177,44 L174,48 L171,45 L168,49 L165,44 L162,47 L160,43 L157,44 C161,37 165,31 168,30 Z" fill="url(#gNieve)" opacity=".92"/>
+    <path d="M168,30 C165,31 161,37 157,44 L160,43 L162,47 L165,44 L168,49 C168,40 168,34 168,30 Z" fill="#b7cac3" opacity=".85"/>
+
+    <rect x="-20" y="108" width="${W + 40}" height="40" fill="url(#gBruma)" opacity=".7"/>
+
+    <!-- Lomas onduladas -->
+    <g filter="url(#pasto)">
+      <path d="M-20,148 C14,132 50,126 86,132 C116,137 138,146 170,152 L170,180 L-20,180 Z" fill="url(#gColinaA)"/>
+      <path d="M150,160 C186,142 220,128 256,122 C280,118 306,116 330,118 C356,120 384,127 420,136 L420,180 L150,180 Z" fill="url(#gColinaB)"/>
+      <path d="M-20,164 C26,150 76,150 122,158 C150,163 176,168 204,172 L204,180 L-20,180 Z" fill="url(#gColinaC)"/>
+    </g>
+    <path d="M-20,148 C14,132 50,126 86,132 C116,137 138,146 170,152" fill="none" stroke="#8cc7a6" stroke-width=".8" opacity=".35"/>
+    <path d="M150,160 C186,142 220,128 256,122 C280,118 306,116 330,118 C356,120 384,127 420,136" fill="none" stroke="#f4cf91" stroke-width=".8" opacity=".35"/>
+    <path d="M-20,164 C26,150 76,150 122,158 C150,163 176,168 204,172" fill="none" stroke="#6aa98b" stroke-width=".7" opacity=".3"/>
+
+    <!-- Arbustos -->
+    ${arbusto(10, 146, 1)}${arbusto(100, 136, .75)}${arbusto(140, 147, .85)}${arbusto(232, 128, .75)}
+    ${arbusto(262, 122, .55)}${arbusto(372, 127, 1.05)}${arbusto(398, 132, .85)}${arbusto(58, 158, .7)}
   </svg>`;
 
   // ---------------------------------------------------------------------------
@@ -404,7 +386,7 @@
     <div class="sol" style="right:7%;bottom:${H - 74}px"></div>
     ${capaMontes}
     <svg class="capa" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-      <g id="torre" role="button" tabindex="0" aria-label="Torre de Espinar" transform="translate(301,24) scale(.385)">${torreSvg}</g>
+      <g id="torre" role="button" tabindex="0" aria-label="Torre de Espinar" transform="translate(300,50) scale(.3,.262)">${torreSvg}</g>
     </svg>
     ${capaVia}`;
 
