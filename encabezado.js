@@ -11,6 +11,7 @@
   const hero = cont.closest(".hero-ilustrado") || cont.parentElement;
   const reducido = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const W = 400, H = 180, BASE = 152;
+  const HV = 153;   // alto visible de la escena (encabezado 15 % más bajo)
 
   // ---------------------------------------------------------------------------
   // ESTILOS
@@ -26,7 +27,7 @@
     .hero-ilustrado::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 30; opacity: .06; mix-blend-mode: overlay;
       background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
     #escenaEspinar { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
-    #escenaEspinar .capa { position: absolute; left: 0; right: 0; bottom: 0; height: ${H}px; width: 100%; display: block; }
+    #escenaEspinar .capa { position: absolute; left: 0; right: 0; bottom: 0; height: ${HV}px; width: 100%; display: block; }
     #escenaEspinar canvas.capa { opacity: 0; transition: opacity 1.1s ease; }
     #escenaEspinar canvas.capa.lista { opacity: 1; }
     #escenaEspinar .sol { position: absolute; width: 28px; height: 28px; border-radius: 50%;
@@ -35,14 +36,23 @@
 
     /* Nubes difusas que cambian de forma */
     .nube-grupo { position: absolute; left: 0; width: 170px; height: 46px; animation: nubeViaja linear infinite; will-change: transform; }
-    .nube-grupo span { position: absolute; border-radius: 50%; filter: blur(7px); will-change: transform;
-      background: radial-gradient(ellipse at center, rgba(240,232,216,.30) 0%, rgba(240,232,216,.12) 45%, transparent 72%);
+    .nube-grupo span { position: absolute; border-radius: 50%; filter: blur(5px); will-change: transform;
+      background: radial-gradient(ellipse at center, rgba(242,236,222,.55) 0%, rgba(242,236,222,.24) 45%, transparent 72%);
       animation: nubeForma ease-in-out infinite alternate; }
     @keyframes nubeViaja { from { transform: translateX(-200px); } to { transform: translateX(560px); } }
     @keyframes nubeForma {
       0%   { transform: translate(0,0) scale(1,1); }
       50%  { transform: translate(10px,-4px) scale(1.3,.82); }
       100% { transform: translate(-8px,3px) scale(.82,1.2); } }
+
+    /* Estrellas que titilan */
+    .estrella { position: absolute; width: 2px; height: 2px; border-radius: 50%; background: #fffaf0;
+      box-shadow: 0 0 4px 1px rgba(255,248,230,.55); animation: titilar ease-in-out infinite; }
+    .estrella.destello { width: 9px; height: 9px; background: none; box-shadow: none; }
+    .estrella.destello::before, .estrella.destello::after { content: ""; position: absolute; left: 50%; top: 50%; background: #fffaf0; border-radius: 1px; transform: translate(-50%,-50%); }
+    .estrella.destello::before { width: 1.2px; height: 9px; box-shadow: 0 0 4px rgba(255,248,230,.7); }
+    .estrella.destello::after { width: 9px; height: 1.2px; box-shadow: 0 0 4px rgba(255,248,230,.7); }
+    @keyframes titilar { 0%,100% { opacity: .25; transform: scale(.8); } 50% { opacity: 1; transform: scale(1.1); } }
 
     /* Torre en líneas */
     .torre-lineas { position: absolute; z-index: 1; right: 22px; top: 50px; width: 44px; height: 70px; color: #dde1e4; opacity: .5; pointer-events: none; transition: opacity .6s; }
@@ -74,7 +84,7 @@
       backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); opacity: 0; transform: translateY(6px); transition: opacity .6s, transform .6s; pointer-events: none; }
     .pista-escena.ver { opacity: 1; transform: none; }
     @media (prefers-reduced-motion: reduce) {
-      .hero-revelar, .nube-grupo, .nube-grupo span, .condor-x, .condor-y, .ichu { animation: none !important; opacity: 1 !important; }
+      .hero-revelar, .nube-grupo, .nube-grupo span, .condor-x, .condor-y, .ichu, .estrella { animation: none !important; opacity: 1 !important; }
       #escenaEspinar canvas.capa { transition: none; }
     }
   `;
@@ -103,6 +113,16 @@
     }
     return suma / norma;
   }
+  // Variante con crestas más finas y marcadas (para el sombreado nítido)
+  function crestasAgudas(x, y, s, oct) {
+    let suma = 0, amp = .5, fr = 1, norma = 0;
+    for (let i = 0; i < oct; i++) {
+      let n = 1 - Math.abs(ruido(x * fr, y * fr, s + i * 17) * 2 - 1);
+      n = n * n; n = n * n;
+      suma += n * amp; norma += amp; amp *= .55; fr *= 2.1;
+    }
+    return suma / norma;
+  }
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
   const suave = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
@@ -110,10 +130,10 @@
   // MONTAÑAS (de atrás hacia adelante)
   // ---------------------------------------------------------------------------
   const MONTES = [
-    { c: 305, h: 112, wl: 80, wr: 70, sub: [{ dx: -36, h: .64, w: 22 }, { dx: 30, h: .52, w: 20 }], nieve: true, dist: .55, s: 11 },
-    { c: 118, h: 94, wl: 74, wr: 88, sub: [{ dx: 38, h: .7, w: 26 }, { dx: -30, h: .5, w: 18 }], nieve: true, dist: .42, s: 23 },
-    { c: 232, h: 58, wl: 70, wr: 64, sub: [{ dx: -26, h: .76, w: 20 }], nieve: false, dist: .22, s: 37 },
-    { c: 26, h: 64, wl: 58, wr: 76, sub: [{ dx: 30, h: .7, w: 22 }], nieve: false, dist: .16, s: 51 }
+    { c: 305, h: 84, wl: 80, wr: 70, sub: [{ dx: -36, h: .64, w: 22 }, { dx: 30, h: .52, w: 20 }], nieve: true, dist: .55, s: 11 },
+    { c: 118, h: 70, wl: 74, wr: 88, sub: [{ dx: 38, h: .7, w: 26 }, { dx: -30, h: .5, w: 18 }], nieve: true, dist: .42, s: 23 },
+    { c: 232, h: 44, wl: 70, wr: 64, sub: [{ dx: -26, h: .76, w: 20 }], nieve: false, dist: .22, s: 37 },
+    { c: 26, h: 48, wl: 58, wr: 76, sub: [{ dx: 30, h: .7, w: 22 }], nieve: false, dist: .16, s: 51 }
   ];
   function perfil(m, x) {
     const d = x - m.c, w = d < 0 ? m.wl : m.wr;
@@ -135,13 +155,15 @@
     const picoY = BASE - m.h;
     const u = (ux - m.c) / (Math.max(uy - picoY, 0) + 7);           // líneas que bajan desde la cumbre
     const n1 = crestas(u * 2.3 + m.s, uy * .032, m.s + 5, 6);
-    const n2 = crestas((u + .04) * 2.3 + m.s, uy * .032, m.s + 5, 6);
-    const dn = (n2 - n1) * 1.25;                                      // cara orientada hacia el sol (derecha)
+    // Detalle nítido: lomos finos y la cara que mira al sol, con más contraste
+    const a1 = crestasAgudas(u * 2.3 + m.s, uy * .032, m.s + 5, 6);
+    const a2 = crestasAgudas((u + .025) * 2.3 + m.s, uy * .032, m.s + 5, 6);
+    const dn = (a2 - a1) * 2.2;                                       // cara orientada hacia el sol (derecha)
     const w = ux < m.c ? m.wl : m.wr;
     const macro = Math.tanh((ux - m.c) / (w * .45));
-    // Grano de roca y pasto a dos escalas: da nitidez de cerca
-    const grano = ruido(ux * 2.2, uy * 2.2, m.s + 9) * .6 + ruido(ux * 5.5, uy * 5.5, m.s + 13) * .4;
-    let L = .6 + .2 * macro + 2.4 * dn + (n1 - .5) * .3 + (grano - .5) * .16;
+    // Grano de roca y pasto a tres escalas: da nitidez de cerca
+    const grano = ruido(ux * 2.2, uy * 2.2, m.s + 9) * .45 + ruido(ux * 5.5, uy * 5.5, m.s + 13) * .35 + ruido(ux * 11, uy * 11, m.s + 17) * .2;
+    let L = .58 + .2 * macro + 2.2 * dn + (n1 - .5) * .26 + a1 * .32 + (grano - .5) * .2;
     L = clamp(L, .22, 1.28);
 
     const t = suave(.2, .72, a + (n1 - .5) * .3);
@@ -151,7 +173,7 @@
 
     if (m.nieve) {
       const linea = .62 + (n1 - .5) * .5;
-      const nv = suave(linea, linea + .07, a);
+      const nv = suave(linea, linea + .028, a);
       if (nv > 0) {
         const k = clamp((L - .35) / .8, 0, 1);
         const nr = NIEVE_SOMBRA[0] + (NIEVE_LUZ[0] - NIEVE_SOMBRA[0]) * k;
@@ -161,7 +183,7 @@
       }
     }
     // Neblina por distancia (más en las partes bajas)
-    const hz = clamp(m.dist * (.55 + .45 * (1 - clamp(a, 0, 1))), 0, .85);
+    const hz = clamp(m.dist * .7 * (.55 + .45 * (1 - clamp(a, 0, 1))), 0, .7);
     out[0] = r + (HAZE[0] - r) * hz; out[1] = g + (HAZE[1] - g) * hz; out[2] = b + (HAZE[2] - b) * hz;
   }
   function sombrearLoma(ux, uy, out) {
@@ -183,12 +205,12 @@
     anchoPintado = cw;
     // Resolución real de la pantalla (nítido en celulares), con un tope para no trabar equipos lentos
     let r = Math.min(window.devicePixelRatio || 1, 3);
-    if (cw * r * H * r > 1.3e6) r = Math.sqrt(1.3e6 / (cw * H));
-    const pw = Math.round(cw * r), ph = Math.round(H * r);
+    if (cw * r * HV * r > 1.6e6) r = Math.sqrt(1.6e6 / (cw * HV));
+    const pw = Math.round(cw * r), ph = Math.round(HV * r);
     const ctx = lienzo.getContext("2d");
     const img = ctx.createImageData(pw, ph);
     const px = img.data;
-    const s = Math.max(cw / W, 1), offX = (cw - W * s) / 2, offY = H - H * s;
+    const s = Math.max(cw / W, HV / H), offX = (cw - W * s) / 2, offY = HV - H * s;
     const pxu = s * r;
     const capas = MONTES.length + 1;
     const tops = new Float32Array(pw * capas);
@@ -367,7 +389,12 @@
       </div>
     </div>`).join("");
 
-  cont.innerHTML = `${nubes}<div class="sol" style="right:10%;bottom:${H - 106}px"></div>`;
+  // Estrellas: puntos pequeños y dos destellos, titilando a ritmos distintos
+  const estrellas = [
+    [8, 9, 3.1], [27, 5, 4.2], [44, 14, 2.6], [61, 7, 3.7], [72, 20, 4.8], [88, 4, 3.3], [35, 27, 5.2], [93, 26, 2.9], [17, 31, 4.4]
+  ].map(([x, y, d], i) => `<span class="estrella${i === 1 || i === 5 ? " destello" : ""}" style="left:${x}%;top:${y}%;animation-duration:${d}s;animation-delay:-${(i * .7).toFixed(1)}s"></span>`).join("");
+
+  cont.innerHTML = `${estrellas}${nubes}<div class="sol" style="right:10%;bottom:58px"></div>`;
   cont.appendChild(lienzo);
   cont.insertAdjacentHTML("beforeend", capaVia);
 
