@@ -109,6 +109,7 @@
       <linearGradient id="gNieve" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbf8f0"/><stop offset="1" stop-color="#dde7e2"/></linearGradient>
       <linearGradient id="gBruma" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9c8a4" stop-opacity="0"/><stop offset=".55" stop-color="#d9c8a4" stop-opacity=".14"/><stop offset="1" stop-color="#d9c8a4" stop-opacity="0"/></linearGradient>
     </defs>
+    <g transform="translate(0,12)">
 
     <!-- Cordillera lejana, difuminada por la distancia -->
     <path d="M-20,112 C10,100 30,92 52,94 C70,96 80,84 98,78 C112,74 122,82 136,80 C150,78 165,64 182,62 C198,60 210,74 226,76 C246,78 262,66 282,64 C300,62 316,74 332,72 C352,70 370,58 392,60 C404,61 412,66 420,70 L420,180 L-20,180 Z" fill="url(#gLejana)" opacity=".6"/>
@@ -116,35 +117,35 @@
 
     <g filter="url(#pasto)">
       <!-- Cerro secundario (izquierda) -->
-      <path d="M-20,150 C4,128 26,104 44,84 C52,75 58,68 64,66 C70,66 76,72 84,82 C98,98 112,116 128,134 L140,150 Z" fill="url(#gLuzLado)"/>
-      <path d="M64,66 C58,68 52,75 44,84 C26,104 4,128 -20,150 L46,150 C52,120 58,92 64,66 Z" fill="url(#gSombraLado)"/>
+      <path d="M-20,150 C2,130 20,112 34,96 C40,90 44,88 48,86 C54,80 58,72 64,70 C70,70 76,76 84,86 C96,100 110,118 128,136 L140,150 Z" fill="url(#gLuzLado)"/>
+      <path d="M64,70 C58,72 54,80 48,86 C44,88 40,90 34,96 C20,112 2,130 -20,150 L46,150 C52,122 58,94 64,70 Z" fill="url(#gSombraLado)"/>
 
       <!-- Cerro de la derecha (detrás de la torre) -->
-      <path d="M236,156 C262,134 290,108 316,84 C330,71 342,60 352,58 C360,58 368,66 378,76 C392,90 404,104 420,116 L420,156 Z" fill="url(#gLuzLado)"/>
-      <path d="M352,58 C342,60 330,71 316,84 C290,108 262,134 236,156 L330,156 C338,120 346,88 352,58 Z" fill="url(#gSombraLado)"/>
+      <path d="M236,156 C260,136 284,114 304,96 C312,90 318,88 324,86 C334,74 344,62 352,60 C360,60 368,68 378,78 C392,92 404,104 420,116 L420,156 Z" fill="url(#gLuzLado)"/>
+      <path d="M352,60 C344,62 334,74 324,86 C318,88 312,90 304,96 C284,114 260,136 236,156 L330,156 C338,120 346,90 352,60 Z" fill="url(#gSombraLado)"/>
 
       <!-- Montaña principal -->
-      <path d="M40,156 C70,138 96,120 116,100 C132,84 146,62 156,46 C161,37 165,31 168,30 C172,31 177,38 184,48 C196,66 210,86 230,104 C252,124 282,140 318,156 Z" fill="url(#gLuzPrincipal)"/>
-      <path d="M168,30 C165,31 161,37 156,46 C146,62 132,84 116,100 C96,120 70,138 40,156 L150,156 C156,110 163,66 168,30 Z" fill="url(#gSombraPrincipal)"/>
+      <path d="M30,156 C58,140 84,124 104,106 C116,95 122,88 130,82 C138,76 144,64 152,52 C158,42 163,34 168,32 C173,33 178,40 184,50 C189,58 194,62 200,62 C206,62 210,66 216,74 C230,92 252,116 280,134 C296,144 310,150 326,156 Z" fill="url(#gLuzPrincipal)"/>
+      <path d="M168,32 C163,34 158,42 152,52 C144,64 138,76 130,82 C122,88 116,95 104,106 C84,124 58,140 30,156 L148,156 C154,112 162,68 168,32 Z" fill="url(#gSombraPrincipal)"/>
       <!-- Quebrada en la cara iluminada -->
-      <path d="M184,48 C190,72 202,96 214,120 C222,134 228,146 232,156 L248,156 C240,134 228,110 214,88 C204,72 193,58 184,48 Z" fill="#1f5247" opacity=".45"/>
-      <path d="M196,70 C206,92 220,112 240,132" fill="none" stroke="#1a473e" stroke-width="1.2" opacity=".35"/>
+      <path d="M200,62 C202,84 212,112 228,156 L244,156 C232,118 216,86 200,62 Z" fill="#1f5247" opacity=".45"/>
+      <path d="M184,50 C188,74 194,96 204,120" fill="none" stroke="#1a473e" stroke-width="1.1" opacity=".3"/>
     </g>
 
     <!-- Lomos y luz de atardecer en los bordes -->
-    <path d="M168,30 C163,66 156,110 150,156" fill="none" stroke="#9fd2b9" stroke-width=".9" opacity=".35"/>
+    <path d="M168,32 C162,68 154,112 148,156" fill="none" stroke="#9fd2b9" stroke-width=".9" opacity=".35"/>
     <path d="M156,46 C146,80 128,118 104,156" fill="none" stroke="#7fb79e" stroke-width=".7" opacity=".22"/>
-    <path d="M64,66 C58,92 52,120 46,150" fill="none" stroke="#9fd2b9" stroke-width=".7" opacity=".28"/>
-    <path d="M352,58 C346,88 338,120 330,156" fill="none" stroke="#9fd2b9" stroke-width=".7" opacity=".28"/>
-    <path d="M168,30 C172,31 177,38 184,48 C196,66 210,86 230,104" fill="none" stroke="#f4cf91" stroke-width="1.1" opacity=".45"/>
-    <path d="M352,58 C360,58 368,66 378,76 C392,90 404,104 420,116" fill="none" stroke="#f4cf91" stroke-width="1" opacity=".4"/>
-    <path d="M64,66 C70,66 76,72 84,82 C98,98 112,116 128,134" fill="none" stroke="#f4cf91" stroke-width=".8" opacity=".3"/>
+    <path d="M64,70 C58,94 52,122 46,150" fill="none" stroke="#9fd2b9" stroke-width=".7" opacity=".28"/>
+    <path d="M352,60 C346,90 338,120 330,156" fill="none" stroke="#9fd2b9" stroke-width=".7" opacity=".28"/>
+    <path d="M168,32 C173,33 178,40 184,50 C189,58 194,62 200,62 C206,62 210,66 216,74 C230,92 252,116 280,134" fill="none" stroke="#f4cf91" stroke-width="1.1" opacity=".45"/>
+    <path d="M352,60 C360,60 368,68 378,78 C392,92 404,104 420,116" fill="none" stroke="#f4cf91" stroke-width="1" opacity=".4"/>
+    <path d="M64,70 C70,70 76,76 84,86 C96,100 110,118 128,136" fill="none" stroke="#f4cf91" stroke-width=".8" opacity=".3"/>
     <!-- Trazos de pasto en la ladera -->
     <path d="M192,74 q3,6 5,13 M204,96 q3,5 4,11 M180,86 q2,7 2,14 M218,108 q3,5 5,10 M128,110 q-3,6 -4,12 M140,92 q-2,6 -3,12 M360,84 q3,6 5,12 M84,96 q3,6 4,12" fill="none" stroke="#7dbb9e" stroke-width=".7" stroke-linecap="round" opacity=".3"/>
 
     <!-- Nieve en la cumbre -->
-    <path d="M168,30 C172,31 177,38 181,45 L177,44 L174,48 L171,45 L168,49 L165,44 L162,47 L160,43 L157,44 C161,37 165,31 168,30 Z" fill="url(#gNieve)" opacity=".92"/>
-    <path d="M168,30 C165,31 161,37 157,44 L160,43 L162,47 L165,44 L168,49 C168,40 168,34 168,30 Z" fill="#b7cac3" opacity=".85"/>
+    <path d="M168,32 C172,33 177,40 181,47 L177,46 L174,50 L171,47 L168,51 L165,46 L162,49 L160,45 L157,46 C161,39 165,33 168,32 Z" fill="url(#gNieve)" opacity=".92"/>
+    <path d="M168,32 C165,33 161,39 157,46 L160,45 L162,49 L165,46 L168,51 C168,42 168,36 168,32 Z" fill="#b7cac3" opacity=".85"/>
 
     <rect x="-20" y="108" width="${W + 40}" height="40" fill="url(#gBruma)" opacity=".7"/>
 
@@ -161,6 +162,7 @@
     <!-- Arbustos -->
     ${arbusto(10, 146, 1)}${arbusto(100, 136, .75)}${arbusto(140, 147, .85)}${arbusto(232, 128, .75)}
     ${arbusto(262, 122, .55)}${arbusto(372, 127, 1.05)}${arbusto(398, 132, .85)}${arbusto(58, 158, .7)}
+    </g>
   </svg>`;
 
   // ---------------------------------------------------------------------------
@@ -386,7 +388,7 @@
     <div class="sol" style="right:7%;bottom:${H - 74}px"></div>
     ${capaMontes}
     <svg class="capa" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-      <g id="torre" role="button" tabindex="0" aria-label="Torre de Espinar" transform="translate(300,50) scale(.3,.262)">${torreSvg}</g>
+      <g id="torre" role="button" tabindex="0" aria-label="Torre de Espinar" transform="translate(300,62) scale(.3,.262)">${torreSvg}</g>
     </svg>
     ${capaVia}`;
 
