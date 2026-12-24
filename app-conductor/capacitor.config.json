@@ -1,0 +1,14 @@
+{
+  "appId": "pe.senordehuanca.conductor",
+  "appName": "Huanca Conductor",
+  "webDir": "www",
+  "server": {
+    "url": "https://web-huanca-git-pruebas-gian-168f.vercel.app/chofer?env=pruebas",
+    "errorPath": "sin-conexion.html",
+    "cleartext": false
+  },
+  "android": {
+    "backgroundColor": "#082022",
+    "allowMixedContent": false
+  }
+}

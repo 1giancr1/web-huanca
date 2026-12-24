@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Huanca Conductor</string>
+    <string name="title_activity_main">Huanca Conductor</string>
+    <string name="package_name">pe.senordehuanca.conductor</string>
+    <string name="custom_url_scheme">pe.senordehuanca.conductor</string>
+    <!-- Nombre del canal de la notificación fija mientras se comparte la ubicación -->
+    <string name="capacitor_background_geolocation_notification_channel_name">Servicio en curso</string>
+</resources>

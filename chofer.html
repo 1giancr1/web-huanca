@@ -177,6 +177,34 @@
       <!-- ================================================================ -->
       <div id="tabTurno" class="choferTabPanel space-y-4">
 
+        <!-- 0. SERVICIO EN CURSO: COMPARTIR UBICACIÓN (lógica en servicio.js) -->
+        <div id="cardServicio" class="bg-white border border-slate-200/90 rounded-3xl p-5 space-y-3 shadow-sm">
+          <div class="flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <span id="srvIcono" class="relative w-11 h-11 rounded-2xl bg-[#082022] text-[#c5b496] flex items-center justify-center shrink-0">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+                <span id="srvPulso" class="hidden absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-emerald-400 ring-2 ring-white"></span>
+              </span>
+              <div class="min-w-0">
+                <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Servicio</p>
+                <p id="srvEstado" class="text-sm font-extrabold text-[#082022]">Sin servicio en curso</p>
+                <p id="srvDetalle" class="text-[11px] text-slate-500">Inicia un servicio para que el pasajero vea tu taxi en el mapa.</p>
+              </div>
+            </div>
+          </div>
+          <p id="srvMsg" class="hidden text-[11px] font-semibold rounded-xl px-3 py-2"></p>
+          <div id="srvEnlaceBox" class="hidden bg-[#f6f9f8] border border-slate-200 rounded-2xl p-3 space-y-2">
+            <p class="text-[11px] font-bold text-[#082022]">Enlace de seguimiento para el pasajero</p>
+            <p id="srvEnlace" class="text-[10px] text-slate-500 break-all"></p>
+            <div class="grid grid-cols-2 gap-2">
+              <a id="srvBtnWhatsapp" href="#" target="_blank" class="text-center py-2 rounded-xl bg-[#1fa855] hover:bg-[#1a9a4d] text-white font-bold text-[11px]">Enviar por WhatsApp</a>
+              <button id="srvBtnCopiar" type="button" class="py-2 rounded-xl bg-white border border-slate-300 text-[#082022] font-bold text-[11px]">Copiar enlace</button>
+            </div>
+          </div>
+          <button id="srvBtnIniciar" type="button" class="w-full py-3 rounded-2xl bg-[#082022] hover:bg-[#0e3336] text-white font-bold text-sm shadow-md transition">Iniciar servicio</button>
+          <button id="srvBtnTerminar" type="button" class="hidden w-full py-3 rounded-2xl bg-white border-2 border-rose-200 text-rose-700 hover:bg-rose-50 font-bold text-sm transition">Terminar servicio</button>
+        </div>
+
         <!-- 1. ESTADO DEL CONDUCTOR Y ESTADO DE SU DEUDA -->
         <div class="bg-white border border-slate-200/90 rounded-3xl p-5 space-y-4 shadow-sm">
           <!-- Estado Operativo Destacado -->
@@ -1364,6 +1392,8 @@
 
     function renderUnidad(u) {
       unidadActiva = u;
+      // Avisa al módulo de servicio (servicio.js) qué unidad está en turno
+      document.dispatchEvent(new CustomEvent("sh:unidad", { detail: { id: u.id || selectUnidad.value, numero: u.numero, placa: u.placa, chofer: u.chofer } }));
       const deuda = r2(u.deuda);
       const limite = Number(EMPRESA_CONFIG.limiteDeudaBloqueo || 100);
       const margen = Math.max(0, limite - Math.max(0, deuda));
@@ -2111,5 +2141,6 @@
   <script src="./encabezado.js"></script>
   <script src="./interacciones.js"></script>
   <script src="./carita.js"></script>
+  <script type="module" src="./servicio.js"></script>
 </body>
 </html>
