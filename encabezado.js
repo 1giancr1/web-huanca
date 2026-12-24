@@ -45,10 +45,10 @@
       100% { transform: translate(-8px,3px) scale(.82,1.2); } }
 
     /* Torre en líneas */
-    .torre-lineas { position: absolute; z-index: 1; right: 18px; top: 46px; width: 54px; height: 124px; color: #f1e6cf; opacity: .26; pointer-events: none; transition: opacity .6s; }
+    .torre-lineas { position: absolute; z-index: 1; right: 22px; top: 50px; width: 44px; height: 70px; color: #dde1e4; opacity: .5; pointer-events: none; transition: opacity .6s; }
     .torre-lineas svg { width: 100%; height: 100%; overflow: visible; }
     .torre-lineas #torre { pointer-events: visiblePainted; cursor: pointer; -webkit-tap-highlight-color: transparent; outline: none; }
-    .torre-lineas.repicar { opacity: .5; }
+    .torre-lineas.repicar { opacity: .8; }
     .torre-lineas .campana { transform-box: fill-box; transform-origin: 50% 0%; }
     .torre-lineas.repicar .campana { animation: repique .5s ease-in-out 4; }
     .torre-lineas.repicar .campana + .campana { animation-delay: .12s; }
@@ -134,13 +134,14 @@
     const a = (BASE - uy) / m.h;
     const picoY = BASE - m.h;
     const u = (ux - m.c) / (Math.max(uy - picoY, 0) + 7);           // líneas que bajan desde la cumbre
-    const n1 = crestas(u * 2.3 + m.s, uy * .032, m.s + 5, 4);
-    const n2 = crestas((u + .05) * 2.3 + m.s, uy * .032, m.s + 5, 4);
-    const dn = n2 - n1;                                               // cara orientada hacia el sol (derecha)
+    const n1 = crestas(u * 2.3 + m.s, uy * .032, m.s + 5, 6);
+    const n2 = crestas((u + .04) * 2.3 + m.s, uy * .032, m.s + 5, 6);
+    const dn = (n2 - n1) * 1.25;                                      // cara orientada hacia el sol (derecha)
     const w = ux < m.c ? m.wl : m.wr;
     const macro = Math.tanh((ux - m.c) / (w * .45));
-    const grano = ruido(ux * .9, uy * .9, m.s + 9);
-    let L = .6 + .2 * macro + 2.4 * dn + (n1 - .5) * .28 + (grano - .5) * .12;
+    // Grano de roca y pasto a dos escalas: da nitidez de cerca
+    const grano = ruido(ux * 2.2, uy * 2.2, m.s + 9) * .6 + ruido(ux * 5.5, uy * 5.5, m.s + 13) * .4;
+    let L = .6 + .2 * macro + 2.4 * dn + (n1 - .5) * .3 + (grano - .5) * .16;
     L = clamp(L, .22, 1.28);
 
     const t = suave(.2, .72, a + (n1 - .5) * .3);
@@ -166,8 +167,8 @@
   function sombrearLoma(ux, uy, out) {
     const top = loma(ux);
     const prof = clamp((uy - top) / 40, 0, 1);
-    const n = ruido(ux * .35, uy * .6, 91), n2 = ruido(ux * 1.4, uy * 1.4, 93);
-    const L = .95 - prof * .45 + (n - .5) * .16 + (n2 - .5) * .08;
+    const n = ruido(ux * .35, uy * .6, 91), n2 = ruido(ux * 3.6, uy * 3.6, 93);
+    const L = .95 - prof * .45 + (n - .5) * .16 + (n2 - .5) * .12;
     out[0] = 30 * L; out[1] = 74 * L; out[2] = 58 * L;
     if (uy - top < 1.2) { out[0] += 40; out[1] += 44; out[2] += 30; }   // borde iluminado
   }
@@ -175,14 +176,15 @@
   // Pinta la cordillera en un canvas (una sola vez; se repite si cambia el ancho)
   const lienzo = document.createElement("canvas");
   lienzo.className = "capa";
-  let anchoPintado = 0;
+  let anchoPintado = 0, tareaPintado = 0;
   function pintar() {
     const cw = cont.clientWidth || hero.clientWidth;
     if (!cw || Math.abs(cw - anchoPintado) < 2) return;
     anchoPintado = cw;
-    const r = Math.min(window.devicePixelRatio || 1, 1.5);
+    // Resolución real de la pantalla (nítido en celulares), con un tope para no trabar equipos lentos
+    let r = Math.min(window.devicePixelRatio || 1, 3);
+    if (cw * r * H * r > 1.3e6) r = Math.sqrt(1.3e6 / (cw * H));
     const pw = Math.round(cw * r), ph = Math.round(H * r);
-    lienzo.width = pw; lienzo.height = ph;
     const ctx = lienzo.getContext("2d");
     const img = ctx.createImageData(pw, ph);
     const px = img.data;
@@ -196,24 +198,33 @@
       tops[x * capas + MONTES.length] = loma(ux);
     }
     const c = [0, 0, 0];
-    for (let y = 0; y < ph; y++) {
-      const uy = (y / r - offY) / s;
-      for (let x = 0; x < pw; x++) {
-        const ux = (x / r - offX) / s;
-        let R = 0, G = 0, B = 0, A = 0;
-        for (let i = capas - 1; i >= 0 && A < .999; i--) {      // de adelante hacia atrás
-          const cov = clamp((uy - tops[x * capas + i]) * pxu + .5, 0, 1);
-          if (cov <= 0) continue;
-          if (i === MONTES.length) sombrearLoma(ux, uy, c); else sombrear(MONTES[i], ux, uy, c);
-          const k = cov * (1 - A);
-          R += c[0] * k; G += c[1] * k; B += c[2] * k; A += k;
+    const id = ++tareaPintado;
+    let y = 0;
+    // Se pinta por partes (unos 25 ms cada vez) para que la página siga respondiendo
+    (function tramo() {
+      if (id !== tareaPintado) return;
+      const limite = performance.now() + 25;
+      for (; y < ph && performance.now() < limite; y++) {
+        const uy = (y / r - offY) / s;
+        for (let x = 0; x < pw; x++) {
+          const ux = (x / r - offX) / s;
+          let R = 0, G = 0, B = 0, A = 0;
+          for (let i = capas - 1; i >= 0 && A < .999; i--) {      // de adelante hacia atrás
+            const cov = clamp((uy - tops[x * capas + i]) * pxu + .5, 0, 1);
+            if (cov <= 0) continue;
+            if (i === MONTES.length) sombrearLoma(ux, uy, c); else sombrear(MONTES[i], ux, uy, c);
+            const k = cov * (1 - A);
+            R += c[0] * k; G += c[1] * k; B += c[2] * k; A += k;
+          }
+          const o = (y * pw + x) * 4;
+          if (A > 0) { px[o] = R / A; px[o + 1] = G / A; px[o + 2] = B / A; px[o + 3] = A * 255; }
         }
-        const o = (y * pw + x) * 4;
-        if (A > 0) { px[o] = R / A; px[o + 1] = G / A; px[o + 2] = B / A; px[o + 3] = A * 255; }
       }
-    }
-    ctx.putImageData(img, 0, 0);
-    lienzo.classList.add("lista");
+      if (y < ph) { setTimeout(tramo, 0); return; }
+      lienzo.width = pw; lienzo.height = ph;
+      lienzo.getContext("2d").putImageData(img, 0, 0);
+      lienzo.classList.add("lista");
+    })();
   }
 
   // ---------------------------------------------------------------------------
@@ -222,10 +233,9 @@
   let friso = "";
   for (let x = 14; x <= 86; x += 8) friso += `<circle cx="${x}" cy="52.5" r="2.2"/>`;
   const torreLineas = `
-  <svg viewBox="-8 -8 116 274" aria-hidden="true">
+  <svg viewBox="-8 -8 116 243" preserveAspectRatio="none" aria-hidden="true">
     <g id="torre" role="button" tabindex="0" aria-label="Torre de Espinar" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round">
-      <rect x="-8" y="-8" width="116" height="274" fill="transparent" stroke="none"/>
-      <path d="M30,233 H70 L84,262 H16 Z M27,240 H73 M23,248 H77 M19,255 H81" vector-effect="non-scaling-stroke"/>
+      <rect x="-8" y="-8" width="116" height="243" fill="transparent" stroke="none"/>
       <path d="M-6,226 H106 V233 H-6 Z" vector-effect="non-scaling-stroke"/>
       <path d="M14,199 H86 A14,14 0 0 1 100,213 V226 H0 V213 A14,14 0 0 1 14,199 Z" vector-effect="non-scaling-stroke"/>
       <path d="M42,226 V211 A8,8 0 0 1 58,211 V226 M50,203 V226" vector-effect="non-scaling-stroke"/>
