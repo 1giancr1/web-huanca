@@ -149,7 +149,7 @@
     if (L > .95) { const k = (L - .95) * .25; r += (CALIDO[0] - r) * k; g += (CALIDO[1] - g) * k; b += (CALIDO[2] - b) * k; }
 
     if (m.nieve) {
-      const linea = .58 + (n1 - .5) * .5;
+      const linea = .62 + (n1 - .5) * .5;
       const nv = suave(linea, linea + .07, a);
       if (nv > 0) {
         const k = clamp((L - .35) / .8, 0, 1);
@@ -357,7 +357,7 @@
       </div>
     </div>`).join("");
 
-  cont.innerHTML = `${nubes}<div class="sol" style="right:9%;bottom:${H - 92}px"></div>`;
+  cont.innerHTML = `${nubes}<div class="sol" style="right:10%;bottom:${H - 106}px"></div>`;
   cont.appendChild(lienzo);
   cont.insertAdjacentHTML("beforeend", capaVia);
 
