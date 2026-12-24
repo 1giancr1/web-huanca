@@ -12,6 +12,10 @@
     {
       "source": "/gerencia",
       "destination": "/gerencia.html"
+    },
+    {
+      "source": "/seguir",
+      "destination": "/seguir.html"
     }
   ]
 }

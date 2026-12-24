@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#082022" />
+  <title>Sigue tu taxi | Señor de Huanca Espinar S.A.C.</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif; background: #eef2f1; }
+    #mapa { height: 58vh; min-height: 320px; border-radius: 1.5rem; z-index: 0; }
+    .leaflet-control-attribution { font-size: 9px; }
+    /* Taxi visto desde arriba */
+    .taxi-marcador { position: relative; width: 46px; height: 46px; }
+    .taxi-marcador .halo { position: absolute; inset: 6px; border-radius: 50%; background: rgba(16,185,129,.25); animation: halo 2s ease-out infinite; }
+    .taxi-marcador.sin-senal .halo { background: rgba(245,158,11,.3); }
+    .taxi-marcador svg { position: absolute; inset: 0; transition: transform .8s ease; filter: drop-shadow(0 3px 4px rgba(0,0,0,.35)); }
+    .taxi-marcador.aprox { opacity: .55; }
+    @keyframes halo { 0% { transform: scale(.6); opacity: 1; } 100% { transform: scale(1.6); opacity: 0; } }
+    .pasajero-marcador { width: 18px; height: 18px; border-radius: 50%; background: #2563eb; border: 3px solid #fff; box-shadow: 0 0 0 6px rgba(37,99,235,.2); }
+    .placa { background: #fff; border: 2px solid #0b1f22; border-radius: .45rem; overflow: hidden; min-width: 84px; text-align: center; }
+    .placa-top { background: #1e3a8a; color: #fff; font-size: 7px; font-weight: 800; letter-spacing: .28em; padding: 1px 0; }
+    .placa-num { color: #0b1f22; font-size: 14px; font-weight: 800; letter-spacing: .08em; padding: 1px 6px 2px; font-family: ui-monospace, 'Courier New', monospace; }
+    @keyframes subir { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+    .entra { animation: subir .5s cubic-bezier(.2,.7,.2,1) both; }
+    @media (prefers-reduced-motion: reduce) { .taxi-marcador .halo, .entra { animation: none; } .taxi-marcador svg { transition: none; } }
+  </style>
+</head>
+<body class="text-[#082022] min-h-screen flex flex-col items-center py-3 px-3">
+  <div class="w-full max-w-md space-y-3">
+
+    <!-- Encabezado -->
+    <header class="flex items-center justify-between gap-3 bg-[#082022] text-white rounded-3xl px-4 py-3 shadow-lg shadow-[#082022]/20">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl overflow-hidden bg-[#0c2b2e] border border-[#c5b496]/35 flex items-center justify-center shrink-0">
+          <img src="./logo.png" alt="Logo" onerror="this.style.display='none'" class="w-full h-full object-contain" />
+        </div>
+        <div>
+          <p class="text-[10px] font-bold uppercase tracking-wider text-[#c5b496]">Señor de Huanca Espinar</p>
+          <h1 class="text-base font-extrabold leading-tight">Sigue tu taxi</h1>
+        </div>
+      </div>
+      <span id="chipEstado" class="text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-white/10 border border-white/15">Cargando…</span>
+    </header>
+
+    <!-- Mapa -->
+    <div class="relative">
+      <div id="mapa" class="shadow-[0_14px_30px_-18px_rgba(8,32,34,.5)] border border-white"></div>
+      <button id="btnCentrar" type="button" class="hidden absolute right-3 bottom-3 z-[500] bg-white text-[#082022] text-[11px] font-bold px-3 py-2 rounded-xl shadow-md border border-slate-200">Centrar taxi</button>
+    </div>
+
+    <!-- Tarjeta de estado -->
+    <section id="tarjeta" class="entra bg-white rounded-3xl border border-slate-200/80 p-4 shadow-sm space-y-3">
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <div id="avatar" class="w-12 h-12 rounded-full bg-gradient-to-br from-[#14504f] to-[#082022] text-[#e7dcc6] ring-2 ring-[#c5b496]/50 ring-offset-2 flex items-center justify-center text-sm font-extrabold shrink-0">SH</div>
+          <div class="min-w-0">
+            <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Tu conductor</p>
+            <p id="txtChofer" class="text-sm font-extrabold truncate">—</p>
+            <p id="txtUnidad" class="text-[11px] text-slate-500">—</p>
+          </div>
+        </div>
+        <div class="placa shrink-0"><div class="placa-top">PERÚ</div><div id="txtPlaca" class="placa-num">—</div></div>
+      </div>
+
+      <div id="cajaEstado" class="rounded-2xl px-3.5 py-3 bg-[#f6f9f8] border border-slate-200">
+        <p id="txtEstado" class="text-sm font-extrabold">Buscando tu viaje…</p>
+        <p id="txtDetalle" class="text-[11px] text-slate-600 mt-0.5"></p>
+      </div>
+
+      <div id="cajaDistancia" class="hidden rounded-2xl px-3.5 py-3 bg-sky-50 border border-sky-200">
+        <p id="txtDistancia" class="text-sm font-extrabold text-sky-900"></p>
+        <p class="text-[10px] text-sky-800 mt-0.5">Estimado en línea recta, puede variar según la ruta y el tráfico.</p>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <button id="btnDistancia" type="button" class="py-2.5 rounded-xl bg-[#082022] hover:bg-[#0e3336] text-white font-bold text-[11px]">¿A qué distancia está?</button>
+        <a id="btnCentral" href="#" target="_blank" class="text-center py-2.5 rounded-xl bg-[#1fa855] hover:bg-[#1a9a4d] text-white font-bold text-[11px]">Escribir a la central</a>
+      </div>
+    </section>
+
+    <p class="text-center text-[10px] text-slate-400 pb-3 leading-relaxed">La ubicación del taxi se comparte solo mientras dura tu viaje.<br>Señor de Huanca Espinar S.A.C. · Espinar, Cusco</p>
+  </div>
+
+  <script type="module">
+    import { db, collection, query, where, orderBy, onSnapshot, EMPRESA_CONFIG, linkWhatsapp } from "./firebase-config.js";
+
+    const $ = id => document.getElementById(id);
+    const params = new URLSearchParams(location.search);
+    const token = (params.get("t") || "").trim();
+    const reducido = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    $("btnCentral").href = linkWhatsapp(EMPRESA_CONFIG.whatsappCentral, "Hola, estoy siguiendo mi taxi de Señor de Huanca y tengo una consulta.");
+
+    // ---------------------------------------------------------------------
+    // Mapa (OpenStreetMap)
+    // ---------------------------------------------------------------------
+    const mapa = L.map("mapa", { zoomControl: false, attributionControl: true }).setView([-14.7924, -71.4127], 14);
+    L.control.zoom({ position: "topright" }).addTo(mapa);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+    }).addTo(mapa);
+
+    const svgTaxi = `
+      <svg viewBox="0 0 46 46">
+        <g transform="translate(23,23)">
+          <rect x="-8" y="-15" width="16" height="30" rx="6" fill="#facc15" stroke="#8a6a08" stroke-width="1"/>
+          <rect x="-6.2" y="-9" width="12.4" height="6" rx="2" fill="#163234"/>
+          <rect x="-6.2" y="4.5" width="12.4" height="4.5" rx="1.6" fill="#163234"/>
+          <rect x="-4" y="-1.8" width="8" height="3.6" rx="1" fill="#fffbe8" stroke="#14201f" stroke-width=".6"/>
+          <rect x="-6.5" y="-15" width="3" height="1.6" rx=".6" fill="#fff7d6"/><rect x="3.5" y="-15" width="3" height="1.6" rx=".6" fill="#fff7d6"/>
+          <rect x="-6.5" y="13.4" width="3" height="1.4" rx=".6" fill="#ef4444"/><rect x="3.5" y="13.4" width="3" height="1.4" rx=".6" fill="#ef4444"/>
+        </g>
+      </svg>`;
+    function iconoTaxi(clase = "") {
+      return L.divIcon({ className: "", html: `<div class="taxi-marcador ${clase}"><div class="halo"></div>${svgTaxi}</div>`, iconSize: [46, 46], iconAnchor: [23, 23] });
+    }
+    let marcador = null, marcadorAprox = null, lineaAprox = null, marcadorPasajero = null;
+    const recorrido = L.polyline([], { color: "#14504f", weight: 5, opacity: .75, lineJoin: "round" }).addTo(mapa);
+
+    // Seguir al taxi salvo que la persona mueva el mapa
+    let seguir = true;
+    mapa.on("dragstart", () => { seguir = false; $("btnCentrar").classList.remove("hidden"); });
+    $("btnCentrar").addEventListener("click", () => {
+      seguir = true; $("btnCentrar").classList.add("hidden");
+      if (marcador) mapa.setView(marcador.getLatLng(), Math.max(mapa.getZoom(), 15), { animate: true });
+    });
+
+    // Movimiento suave del taxi entre una posición y la siguiente
+    function moverSuave(m, destino) {
+      const desde = m.getLatLng();
+      if (reducido || desde.distanceTo(destino) > 3000) { m.setLatLng(destino); return; }
+      const ini = performance.now(), dur = 1200;
+      (function paso(t) {
+        const k = Math.min(1, (t - ini) / dur), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+        m.setLatLng([desde.lat + (destino[0] - desde.lat) * e, desde.lng + (destino[1] - desde.lng) * e]);
+        if (k < 1) requestAnimationFrame(paso);
+      })(ini);
+    }
+    function girar(m, rumbo) {
+      const svg = m.getElement()?.querySelector("svg");
+      if (svg && rumbo != null && !isNaN(rumbo)) svg.style.transform = `rotate(${rumbo}deg)`;
+    }
+    // Punto a cierta distancia (m) y rumbo (grados) desde otro
+    function proyectar(lat, lng, rumbo, metros) {
+      const R = 6371000, d = metros / R, b = rumbo * Math.PI / 180, f1 = lat * Math.PI / 180, l1 = lng * Math.PI / 180;
+      const f2 = Math.asin(Math.sin(f1) * Math.cos(d) + Math.cos(f1) * Math.sin(d) * Math.cos(b));
+      const l2 = l1 + Math.atan2(Math.sin(b) * Math.sin(d) * Math.cos(f1), Math.cos(d) - Math.sin(f1) * Math.sin(f2));
+      return [f2 * 180 / Math.PI, l2 * 180 / Math.PI];
+    }
+
+    // ---------------------------------------------------------------------
+    // Estado en pantalla
+    // ---------------------------------------------------------------------
+    let servicio = null, posPasajero = null;
+    function chip(texto, clase) { $("chipEstado").textContent = texto; $("chipEstado").className = `text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full ${clase}`; }
+    function caja(titulo, detalle, tono) {
+      const tonos = { ok: "bg-emerald-50 border-emerald-200", alerta: "bg-amber-50 border-amber-200", fin: "bg-slate-50 border-slate-200", error: "bg-rose-50 border-rose-200" };
+      $("cajaEstado").className = `rounded-2xl px-3.5 py-3 border ${tonos[tono] || tonos.fin}`;
+      $("txtEstado").textContent = titulo; $("txtDetalle").textContent = detalle || "";
+    }
+    const haceTexto = ms => { const s = Math.max(0, Math.round(ms / 1000)); return s < 60 ? `hace ${s} s` : s < 3600 ? `hace ${Math.round(s / 60)} min` : `hace ${Math.round(s / 3600)} h`; };
+    const kmTexto = m => m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1).replace(".", ",")} km`;
+
+    function pintar() {
+      if (!servicio) return;
+      const s = servicio, p = s.ultimaPos;
+      $("txtChofer").textContent = s.chofer || "—";
+      $("txtUnidad").textContent = `Unidad #${s.unidadNumero || "—"}`;
+      $("txtPlaca").textContent = s.placa || "—";
+      const partes = String(s.chofer || "").split(/\s+/);
+      if (partes[0]) $("avatar").textContent = (partes[0][0] + (partes[1] ? partes[1][0] : "")).toUpperCase();
+
+      if (s.estado === "terminado") {
+        chip("Viaje terminado", "bg-white/10 border border-white/15 text-white");
+        const min = s.finMs && s.inicioMs ? Math.round((s.finMs - s.inicioMs) / 60000) : null;
+        caja("Tu viaje terminó", `Gracias por viajar con Señor de Huanca.${min != null ? ` Duración: ${min} min.` : ""}`, "fin");
+        $("btnDistancia").classList.add("hidden"); $("cajaDistancia").classList.add("hidden");
+        if (marcadorAprox) { mapa.removeLayer(marcadorAprox); marcadorAprox = null; }
+        if (lineaAprox) { mapa.removeLayer(lineaAprox); lineaAprox = null; }
+        if (recorrido.getLatLngs().length > 1) mapa.fitBounds(recorrido.getBounds(), { padding: [30, 30] });
+        return;
+      }
+      if (!p) {
+        chip("Iniciando", "bg-amber-400/20 border border-amber-300/40 text-amber-100");
+        caja("El conductor está iniciando el servicio", "En unos segundos verás el taxi en el mapa.", "alerta");
+        return;
+      }
+
+      const edad = Date.now() - p.ms;
+      const sinSenal = edad > 60000;
+      if (!marcador) {
+        marcador = L.marker([p.lat, p.lng], { icon: iconoTaxi(), zIndexOffset: 1000 }).addTo(mapa);
+        mapa.setView([p.lat, p.lng], 15);
+      } else {
+        moverSuave(marcador, [p.lat, p.lng]);
+      }
+      marcador.getElement()?.querySelector(".taxi-marcador")?.classList.toggle("sin-senal", sinSenal);
+      girar(marcador, p.rumbo);
+
+      // Posición aproximada cuando no hay señal: sigue el último rumbo y velocidad (máx. 3 min)
+      if (marcadorAprox) { mapa.removeLayer(marcadorAprox); marcadorAprox = null; }
+      if (lineaAprox) { mapa.removeLayer(lineaAprox); lineaAprox = null; }
+      let referencia = [p.lat, p.lng];
+      if (sinSenal && p.vel > 1.5 && p.rumbo != null) {
+        const metros = p.vel * Math.min(edad, 180000) / 1000;
+        const aprox = proyectar(p.lat, p.lng, p.rumbo, metros);
+        marcadorAprox = L.marker(aprox, { icon: iconoTaxi("aprox sin-senal"), interactive: false }).addTo(mapa);
+        girar(marcadorAprox, p.rumbo);
+        lineaAprox = L.polyline([[p.lat, p.lng], aprox], { color: "#d97706", weight: 3, dashArray: "6 8", opacity: .8 }).addTo(mapa);
+        referencia = aprox;
+      }
+
+      if (sinSenal) {
+        chip("Sin señal", "bg-amber-400/20 border border-amber-300/40 text-amber-100");
+        caja(`Sin señal desde ${haceTexto(edad)}`, marcadorAprox
+          ? "La zona no tiene cobertura. Te mostramos una posición aproximada según su última velocidad; se actualizará al recuperar la señal."
+          : "La zona no tiene cobertura. El taxi aparecerá de nuevo al recuperar la señal.", "alerta");
+      } else {
+        chip("En camino", "bg-emerald-400/20 border border-emerald-300/40 text-emerald-100");
+        const vel = p.vel != null && p.vel >= 0 ? ` · ${Math.round(p.vel * 3.6)} km/h` : "";
+        caja("Tu taxi está en camino", `Ubicación actualizada ${haceTexto(edad)}${vel}`, "ok");
+      }
+      if (seguir) mapa.panTo(referencia, { animate: !reducido });
+
+      // Distancia y tiempo estimado hasta el pasajero (si compartió su ubicación)
+      if (posPasajero) {
+        const metros = L.latLng(referencia).distanceTo(posPasajero) * 1.3;   // factor por curvas del camino
+        const kmh = Math.max(25, (p.vel || 0) * 3.6);
+        const min = Math.max(1, Math.round(metros / 1000 / kmh * 60));
+        $("txtDistancia").textContent = metros < 80 ? "Tu taxi está llegando" : `Está a ~${kmTexto(metros)} · llega en ~${min} min`;
+        $("cajaDistancia").classList.remove("hidden");
+      }
+    }
+    setInterval(pintar, 5000);
+
+    // ---------------------------------------------------------------------
+    // Datos en vivo
+    // ---------------------------------------------------------------------
+    function sinViaje(titulo, detalle) {
+      chip("No disponible", "bg-rose-400/20 border border-rose-300/40 text-rose-100");
+      caja(titulo, detalle, "error");
+      $("btnDistancia").classList.add("hidden");
+    }
+
+    if (!/^[a-z0-9]{10,40}$/.test(token)) {
+      sinViaje("Enlace no válido", "Revisa que hayas abierto el enlace completo que te envió tu conductor.");
+    } else {
+      let escuchandoTramos = false;
+      onSnapshot(query(collection(db, "servicios"), where("token", "==", token)), (snap) => {
+        if (snap.empty) { sinViaje("No encontramos este viaje", "El enlace puede estar incompleto o el viaje ya no está disponible."); return; }
+        const d = snap.docs[0];
+        servicio = d.data();
+        if (!escuchandoTramos) {
+          escuchandoTramos = true;
+          onSnapshot(query(collection(db, "servicios", d.id, "tramos"), orderBy("desdeMs")), (ts) => {
+            const pts = [];
+            ts.forEach(t => (t.data().pts || []).forEach(x => pts.push(x)));
+            pts.sort((a, b) => a.t - b.t);
+            recorrido.setLatLngs(pts.map(x => [x.la, x.lo]));
+            if (servicio && servicio.estado === "terminado") pintar();
+          });
+        }
+        pintar();
+      }, () => sinViaje("No se pudo cargar el viaje", "Revisa tu conexión a internet e inténtalo de nuevo."));
+    }
+
+    // ---------------------------------------------------------------------
+    // Ubicación del pasajero (solo si la persona lo pide)
+    // ---------------------------------------------------------------------
+    $("btnDistancia").addEventListener("click", () => {
+      if (!("geolocation" in navigator)) { $("txtDistancia").textContent = "Tu celular no permite compartir la ubicación."; $("cajaDistancia").classList.remove("hidden"); return; }
+      $("btnDistancia").textContent = "Buscando tu ubicación…";
+      navigator.geolocation.watchPosition((pos) => {
+        posPasajero = L.latLng(pos.coords.latitude, pos.coords.longitude);
+        if (!marcadorPasajero) marcadorPasajero = L.marker(posPasajero, { icon: L.divIcon({ className: "", html: '<div class="pasajero-marcador"></div>', iconSize: [18, 18], iconAnchor: [9, 9] }) }).addTo(mapa).bindTooltip("Tú");
+        else marcadorPasajero.setLatLng(posPasajero);
+        $("btnDistancia").textContent = "Actualizando distancia";
+        pintar();
+      }, () => {
+        $("btnDistancia").textContent = "¿A qué distancia está?";
+        $("txtDistancia").textContent = "No diste permiso para usar tu ubicación.";
+        $("cajaDistancia").classList.remove("hidden");
+      }, { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 });
+    });
+  </script>
+</body>
+</html>
