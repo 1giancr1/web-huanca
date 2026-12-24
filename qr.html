@@ -11,125 +11,161 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
-    body { font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif; }
+    body { font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif; background: #eef2f1; }
 
-    /* Fondo suave con un patrón de puntos */
-    .fondo-puntos {
-      background-color: #eef3f2;
-      background-image: radial-gradient(#d3dfdc 1px, transparent 1px);
-      background-size: 18px 18px;
-    }
+    /* ---------- Encabezado con la Torre de Espinar ---------- */
+    .hero { position: relative; overflow: hidden; border-radius: 1.75rem; min-height: 330px; background: #082022; box-shadow: 0 18px 40px -18px rgba(8,32,34,.55); }
+    .hero-foto { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 22%; transform-origin: 50% 30%; animation: acercar 22s ease-in-out infinite alternate; }
+    .hero-velo { position: absolute; inset: 0; background:
+        linear-gradient(180deg, rgba(8,32,34,.55) 0%, rgba(8,32,34,.05) 30%, rgba(8,32,34,.25) 55%, rgba(8,32,34,.92) 84%, #082022 100%),
+        radial-gradient(120% 60% at 50% 0%, rgba(197,180,150,.18), transparent 60%); }
+    @keyframes acercar { from { transform: scale(1.02); } to { transform: scale(1.12); } }
+    .vidrio { background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.22); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
 
-    /* Animaciones */
-    @keyframes aparecer { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-    .pasajeroTabPanel:not(.hidden), #exitoFacturaBody:not(.hidden), #exitoRetornoBody:not(.hidden) { animation: aparecer .35s ease-out; }
-    @keyframes rodar { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(14px); } }
-    .taxi-anim { animation: rodar 3.2s ease-in-out infinite; }
-    @keyframes rebote { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
-    .rebote { animation: rebote 2.4s ease-in-out infinite; }
-    @keyframes brillo { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
-    .btn-brillo { background-image: linear-gradient(110deg, transparent 35%, rgba(255,255,255,.18) 50%, transparent 65%); background-size: 200% 100%; animation: brillo 3.5s linear infinite; }
-    @keyframes pop { 0% { transform: scale(.6); opacity: 0; } 70% { transform: scale(1.08); } 100% { transform: scale(1); opacity: 1; } }
-    .pop { animation: pop .5s ease-out both; }
+    /* Entrada suave del contenido */
+    @keyframes subir { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+    .revelar { opacity: 0; animation: subir .8s cubic-bezier(.2,.7,.2,1) forwards; }
+    .d1 { animation-delay: .15s; } .d2 { animation-delay: .3s; } .d3 { animation-delay: .45s; } .d4 { animation-delay: .6s; }
+    .pasajeroTabPanel:not(.hidden), #exitoFacturaBody:not(.hidden), #exitoRetornoBody:not(.hidden) { animation: subir .45s cubic-bezier(.2,.7,.2,1); }
+
+    /* Check que se dibuja al terminar */
+    .check-circulo { stroke-dasharray: 166; stroke-dashoffset: 166; animation: trazo .6s cubic-bezier(.65,0,.45,1) .1s forwards; }
+    .check-marca { stroke-dasharray: 48; stroke-dashoffset: 48; animation: trazo .35s cubic-bezier(.65,0,.45,1) .65s forwards; }
+    @keyframes trazo { to { stroke-dashoffset: 0; } }
+    .anillo { animation: anillo 1.6s ease-out .4s 1 both; }
+    @keyframes anillo { 0% { box-shadow: 0 0 0 0 rgba(16,185,129,.45); } 100% { box-shadow: 0 0 0 22px rgba(16,185,129,0); } }
+
     @media (prefers-reduced-motion: reduce) {
-      .taxi-anim, .rebote, .btn-brillo, .pop, .pasajeroTabPanel:not(.hidden) { animation: none !important; }
+      .hero-foto, .revelar, .check-circulo, .check-marca, .anillo, .pasajeroTabPanel:not(.hidden) { animation: none !important; opacity: 1 !important; stroke-dashoffset: 0 !important; }
     }
 
-    /* Campos del formulario */
-    .campo { width: 100%; border-radius: .9rem; background: #fff; border: 1.5px solid #dbe4e2; padding: .7rem .85rem; font-size: .8rem; font-weight: 600; color: #082022; transition: border-color .15s, box-shadow .15s; }
-    .campo:focus { outline: none; border-color: #0f766e; box-shadow: 0 0 0 3px rgba(15,118,110,.15); }
-    .campo::placeholder { color: #94a3b8; font-weight: 500; }
-    .etiqueta { display: block; font-size: .72rem; font-weight: 800; color: #334155; margin-bottom: .35rem; }
-
-    /* Tarjeta de cada paso */
-    .paso { background: #fff; border: 1px solid #e2e8f0; border-radius: 1.25rem; padding: 1rem; box-shadow: 0 1px 2px rgba(8,32,34,.04); }
-    .paso-num { width: 1.6rem; height: 1.6rem; border-radius: 9999px; background: #082022; color: #c5b496; font-size: .72rem; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    /* ---------- Campos y tarjetas ---------- */
+    .campo { width: 100%; border-radius: .85rem; background: #fff; border: 1.5px solid #dde5e3; padding: .72rem .85rem; font-size: .8rem; font-weight: 600; color: #082022; transition: border-color .2s, box-shadow .2s; }
+    .campo:focus { outline: none; border-color: #14504f; box-shadow: 0 0 0 4px rgba(20,80,79,.12); }
+    .campo::placeholder { color: #9aa8b3; font-weight: 500; }
+    .etiqueta { display: flex; align-items: center; gap: .35rem; font-size: .7rem; font-weight: 700; color: #475569; margin-bottom: .35rem; text-transform: uppercase; letter-spacing: .04em; }
+    .etiqueta svg { width: 14px; height: 14px; color: #14504f; }
+    .paso { background: #fff; border: 1px solid #e3e9e8; border-radius: 1.25rem; padding: 1rem; box-shadow: 0 1px 2px rgba(8,32,34,.04); transition: box-shadow .25s, border-color .25s; }
+    .paso:focus-within { border-color: #b9cbc8; box-shadow: 0 10px 24px -14px rgba(8,32,34,.3); }
+    .paso-num { width: 1.65rem; height: 1.65rem; border-radius: 9999px; border: 1.5px solid #14504f; color: #14504f; font-size: .72rem; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .icono { width: 20px; height: 20px; }
 
     /* Placa estilo peruano */
-    .placa { background: #fff; border: 2px solid #0b1f22; border-radius: .45rem; overflow: hidden; min-width: 92px; text-align: center; box-shadow: 0 2px 0 rgba(0,0,0,.25); }
-    .placa-top { background: #1e40af; color: #fff; font-size: 7px; font-weight: 800; letter-spacing: .25em; padding: 1px 0; }
+    .placa { background: #fff; border: 2px solid #0b1f22; border-radius: .45rem; overflow: hidden; min-width: 92px; text-align: center; box-shadow: 0 2px 0 rgba(0,0,0,.2); }
+    .placa-top { background: #1e3a8a; color: #fff; font-size: 7px; font-weight: 800; letter-spacing: .28em; padding: 1px 0; }
     .placa-num { color: #0b1f22; font-size: 15px; font-weight: 800; letter-spacing: .08em; padding: 1px 6px 2px; font-family: ui-monospace, 'Courier New', monospace; }
 
     /* Menú principal */
-    .pasajeroTabBtn { border-radius: 1.25rem; padding: .7rem .4rem; text-align: center; font-weight: 800; transition: all .18s; border: 1.5px solid transparent; }
-    .tab-off { background: #fff; color: #475569; border-color: #e2e8f0; box-shadow: 0 1px 2px rgba(8,32,34,.05); }
-    .tab-off:hover { transform: translateY(-2px); box-shadow: 0 6px 14px rgba(8,32,34,.08); }
-    .tab-on { background: linear-gradient(135deg, #082022, #14504f); color: #fff; box-shadow: 0 8px 18px rgba(8,32,34,.25); transform: translateY(-2px); }
+    .pasajeroTabBtn { border-radius: 1.1rem; padding: .75rem .4rem .65rem; text-align: center; font-weight: 700; font-size: 11px; transition: all .25s cubic-bezier(.2,.7,.2,1); border: 1px solid transparent; display: flex; flex-direction: column; align-items: center; gap: .35rem; }
+    .pasajeroTabBtn svg { width: 22px; height: 22px; }
+    .tab-off { background: #fff; color: #5b6b75; border-color: #e3e9e8; }
+    .tab-off:hover { color: #082022; border-color: #c9d6d3; transform: translateY(-1px); }
+    .tab-on { background: #082022; color: #fff; box-shadow: 0 10px 22px -10px rgba(8,32,34,.6); }
+    .tab-on svg { color: #c5b496; }
 
-    /* Botón de pago elegido */
-    .pago-on { border-color: #10b981 !important; background: #ecfdf5 !important; box-shadow: 0 0 0 3px rgba(16,185,129,.18); }
+    /* Opciones de pago */
+    .pasPagoBtn { transition: border-color .2s, background-color .2s, box-shadow .2s, transform .2s; }
+    .pasPagoBtn:hover { transform: translateY(-1px); }
+    .pago-on { border-color: #14504f !important; background: #f2f8f7 !important; box-shadow: 0 0 0 3px rgba(20,80,79,.12); }
+    .pago-on .marca-pago { opacity: 1; transform: scale(1); }
+    .marca-pago { opacity: 0; transform: scale(.6); transition: all .2s; }
 
-    /* Lector de QR */
     #lectorQr video { border-radius: 1rem; }
   </style>
 </head>
-<body class="fondo-puntos text-[#082022] min-h-screen flex flex-col items-center py-4 px-3 selection:bg-[#082022] selection:text-white">
+<body class="text-[#082022] min-h-screen flex flex-col items-center py-4 px-3 selection:bg-[#082022] selection:text-white">
+
+  <!-- Íconos de línea (se reutilizan en toda la página) -->
+  <svg style="display:none" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <symbol id="i-recibo" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6M16 12H8M13 16H8"/></g></symbol>
+      <symbol id="i-auto" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 17h2a1 1 0 0 0 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5a1.6 1.6 0 0 0-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4a1 1 0 0 0 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/></g></symbol>
+      <symbol id="i-buscar" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7.5"/><path d="m21 21-4.3-4.3"/></g></symbol>
+      <symbol id="i-edificio" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4M8 6h.01M12 6h.01M16 6h.01M8 10h.01M12 10h.01M16 10h.01M8 14h.01M12 14h.01M16 14h.01"/></g></symbol>
+      <symbol id="i-billete" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/></g></symbol>
+      <symbol id="i-celular" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="5" y="2" width="14" height="20" rx="2.5"/><path d="M12 18h.01"/></g></symbol>
+      <symbol id="i-pin" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></g></symbol>
+      <symbol id="i-reloj" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M12 6.5V12l3.5 2"/></g></symbol>
+      <symbol id="i-personas" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></g></symbol>
+      <symbol id="i-mensaje" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></g></symbol>
+      <symbol id="i-usuario" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="4.5"/><path d="M20 21a8 8 0 0 0-16 0"/></g></symbol>
+      <symbol id="i-nota" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></g></symbol>
+      <symbol id="i-escudo" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></g></symbol>
+      <symbol id="i-idea" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2Z"/></g></symbol>
+      <symbol id="i-escanear" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10"/></g></symbol>
+      <symbol id="i-alerta" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m21.7 18-8-14a2 2 0 0 0-3.4 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3Z"/><path d="M12 9v4M12 17h.01"/></g></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></g></symbol>
+    </defs>
+  </svg>
 
   <div class="w-full max-w-md space-y-3">
 
     <!-- ================================================================= -->
-    <!-- ENCABEZADO CON ILUSTRACIÓN                                          -->
+    <!-- ENCABEZADO: TORRE DE ESPINAR                                       -->
     <!-- ================================================================= -->
-    <header class="relative overflow-hidden rounded-[1.75rem] bg-gradient-to-br from-[#082022] via-[#0c3236] to-[#14504f] text-white shadow-xl shadow-[#082022]/25">
-      <!-- Ilustración: montañas de Espinar, camino y taxi -->
-      <svg class="absolute bottom-0 left-0 w-full h-28 opacity-90 pointer-events-none" viewBox="0 0 400 120" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-        <circle cx="330" cy="38" r="16" fill="#c5b496" opacity=".55" />
-        <polygon points="0,120 70,46 120,90 175,30 245,100 300,52 400,120" fill="#1b5c59" opacity=".55" />
-        <polygon points="175,30 160,46 175,42 190,47" fill="#ffffff" opacity=".7" />
-        <polygon points="70,46 58,58 70,55 82,60" fill="#ffffff" opacity=".6" />
-        <polygon points="0,120 40,84 95,112 150,70 215,112 280,78 340,108 400,86 400,120" fill="#22706b" opacity=".75" />
-        <path d="M0,112 C120,96 260,124 400,104 L400,120 L0,120 Z" fill="#0a2a2c" />
-        <path d="M0,114 C120,99 260,126 400,107" stroke="#c5b496" stroke-width="1.4" stroke-dasharray="8 7" fill="none" opacity=".8" />
-        <g class="taxi-anim">
-          <g transform="translate(196,90)">
-            <rect x="0" y="6" width="44" height="12" rx="4" fill="#facc15" />
-            <path d="M8,6 L14,0 L30,0 L37,6 Z" fill="#fde047" />
-            <rect x="15" y="1.5" width="6" height="4" rx="1" fill="#0b2a2d" opacity=".7" />
-            <rect x="23" y="1.5" width="6" height="4" rx="1" fill="#0b2a2d" opacity=".7" />
-            <rect x="16" y="-4" width="12" height="4" rx="1" fill="#0b2a2d" />
-            <circle cx="10" cy="19" r="4" fill="#0b2a2d" /><circle cx="10" cy="19" r="1.6" fill="#94a3b8" />
-            <circle cx="34" cy="19" r="4" fill="#0b2a2d" /><circle cx="34" cy="19" r="1.6" fill="#94a3b8" />
-            <rect x="41" y="9" width="3" height="3" rx="1" fill="#fff7cc" />
-          </g>
+    <header class="hero text-white">
+      <img class="hero-foto" src="./espinar-torre-1.jpg" alt="Torre de Espinar" onerror="this.remove()" />
+      <div class="hero-velo"></div>
+
+      <!-- Camino de la sierra con un auto que lo recorre -->
+      <svg class="absolute bottom-0 left-0 w-full h-24 pointer-events-none" viewBox="0 0 400 100" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="gCerro" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14504f" stop-opacity=".0"/><stop offset="1" stop-color="#082022" stop-opacity=".9"/></linearGradient>
+          <radialGradient id="gLuz"><stop offset="0" stop-color="#fff6d6"/><stop offset="1" stop-color="#fff6d6" stop-opacity="0"/></radialGradient>
+        </defs>
+        <path d="M0,70 L55,48 L95,62 L150,36 L210,64 L260,44 L320,60 L365,42 L400,52 L400,100 L0,100 Z" fill="url(#gCerro)" />
+        <path id="rutaHero" d="M-20,92 C80,78 150,96 230,86 S360,72 420,84" fill="none" stroke="#c5b496" stroke-opacity=".55" stroke-width="1.2" stroke-dasharray="6 6" />
+        <g>
+          <circle r="9" fill="url(#gLuz)" opacity=".9" />
+          <rect x="-7" y="-2.6" width="14" height="5.2" rx="2.2" fill="#f5f0e6" />
+          <rect x="-3.5" y="-5" width="7" height="3" rx="1.2" fill="#f5f0e6" />
+          <animateMotion dur="14s" repeatCount="indefinite" rotate="auto" keyPoints="0;1" keyTimes="0;1" calcMode="linear"><mpath href="#rutaHero" /></animateMotion>
         </g>
       </svg>
 
-      <div class="relative px-5 pt-4 pb-28">
-        <div class="flex items-center justify-between gap-2">
-          <a href="./index.html" class="inline-flex items-center gap-1 text-[11px] font-bold text-slate-300 hover:text-white transition">← Inicio</a>
-          <span id="badgeOrigenPortal" class="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-[#c5b496] bg-white/10 border border-[#c5b496]/30 px-2.5 py-0.5 rounded-full">
+      <div class="relative flex flex-col justify-between min-h-[330px] px-5 pt-4 pb-7">
+        <div class="flex items-center justify-between gap-2 revelar">
+          <a href="./index.html" class="vidrio inline-flex items-center gap-1 text-[11px] font-bold text-white/90 hover:text-white px-3 py-1 rounded-full transition">← Inicio</a>
+          <span id="badgeOrigenPortal" class="vidrio inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-white px-2.5 py-1 rounded-full">
             <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
             Portal del Pasajero
           </span>
         </div>
 
-        <div class="mt-4 flex items-center gap-3">
-          <div class="w-12 h-12 rounded-2xl overflow-hidden bg-[#0c2b2e] border border-[#c5b496]/30 flex items-center justify-center shrink-0 shadow-md">
-            <img src="./logo.png" alt="Logo"
-                 onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
-                 class="w-full h-full object-contain" />
-            <span style="display:none" class="text-xs font-extrabold text-[#c5b496]">SH</span>
+        <div class="space-y-3">
+          <div class="flex items-center gap-1.5 text-[11px] font-semibold text-[#e7dcc6] revelar d1">
+            <svg class="w-3.5 h-3.5"><use href="#i-pin"/></svg>
+            Espinar · Cusco
           </div>
-          <div>
-            <p id="txtSaludo" class="text-[11px] font-bold text-[#c5b496]">¡Hola! 👋</p>
-            <h1 class="text-lg font-extrabold tracking-tight text-white leading-tight">Bienvenido a bordo</h1>
-            <p class="text-[11px] text-slate-300">Señor de Huanca Espinar • Taxi y movilidad</p>
+          <div class="revelar d2">
+            <p id="txtSaludo" class="text-sm font-semibold text-[#e7dcc6]">Hola</p>
+            <h1 class="text-[1.7rem] leading-[1.15] font-extrabold tracking-tight">Bienvenido a bordo</h1>
+          </div>
+          <div class="flex items-center gap-2.5 revelar d3">
+            <div class="w-9 h-9 rounded-xl overflow-hidden bg-[#0c2b2e] border border-white/25 flex items-center justify-center shrink-0">
+              <img src="./logo.png" alt="Logo" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" class="w-full h-full object-contain" />
+              <span style="display:none" class="text-[10px] font-extrabold text-[#c5b496]">SH</span>
+            </div>
+            <p class="text-[11px] text-white/75 leading-snug">Señor de Huanca Espinar S.A.C.<br>Taxi ejecutivo y movilidad corporativa</p>
           </div>
         </div>
       </div>
     </header>
 
     <!-- ================================================================= -->
-    <!-- TARJETA DE TU VIAJE (solo cuando se entra por el QR de una unidad) -->
+    <!-- TU CONDUCTOR (solo cuando se entra por el QR de una unidad)        -->
     <!-- ================================================================= -->
-    <div id="boxUnidadQr" class="hidden relative bg-white rounded-3xl shadow-lg shadow-[#082022]/15 border border-slate-200 p-4">
+    <div id="boxUnidadQr" class="hidden revelar d4 bg-white rounded-3xl shadow-[0_12px_30px_-18px_rgba(8,32,34,.45)] border border-slate-200/80 p-4">
       <div class="flex items-center justify-between gap-3">
         <div class="flex items-center gap-3 min-w-0">
-          <div id="avatarChofer" class="w-12 h-12 rounded-full bg-gradient-to-br from-amber-300 to-amber-500 text-[#082022] flex items-center justify-center text-base font-extrabold shrink-0 shadow-inner">🚕</div>
+          <div id="avatarChofer" class="w-12 h-12 rounded-full bg-gradient-to-br from-[#14504f] to-[#082022] text-[#e7dcc6] ring-2 ring-[#c5b496]/50 ring-offset-2 flex items-center justify-center text-sm font-extrabold shrink-0">
+            <svg class="w-5 h-5"><use href="#i-usuario"/></svg>
+          </div>
           <div class="min-w-0">
-            <p class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700">Tu conductor de hoy</p>
+            <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Tu conductor</p>
             <p id="txtChoferQr" class="text-sm font-extrabold text-[#082022] truncate">—</p>
-            <p class="text-[11px] text-slate-500">Unidad <b id="badgeUnidadQr" class="text-[#082022]">#01</b> • verificada ✓</p>
+            <p class="text-[11px] text-slate-500 flex items-center gap-1">Unidad <b id="badgeUnidadQr" class="text-[#082022]">#01</b>
+              <span class="inline-flex items-center gap-0.5 text-emerald-700 font-semibold"><svg class="w-3.5 h-3.5"><use href="#i-escudo"/></svg>verificada</span></p>
           </div>
         </div>
         <div class="placa shrink-0">
@@ -137,7 +173,6 @@
           <div id="txtPlacaQr" class="placa-num">—</div>
         </div>
       </div>
-      <!-- Se mantiene para compatibilidad (el script lo muestra al detectar la unidad) -->
       <div id="infoUnidadQrBar" class="hidden"></div>
     </div>
 
@@ -146,47 +181,43 @@
     <!-- ================================================================= -->
     <nav class="grid grid-cols-3 gap-2">
       <button type="button" data-tab="tabFactura" class="pasajeroTabBtn tab-off">
-        <span class="text-2xl block">🧾</span>
-        <span class="block text-[11px] mt-1">Pedir factura</span>
+        <svg><use href="#i-recibo"/></svg>
+        <span>Pedir factura</span>
       </button>
       <button type="button" data-tab="tabRetorno" class="pasajeroTabBtn tab-off">
-        <span class="text-2xl block">🚕</span>
-        <span class="block text-[11px] mt-1">Pedir movilidad</span>
+        <svg><use href="#i-auto"/></svg>
+        <span>Pedir movilidad</span>
       </button>
       <button type="button" data-tab="tabConsultar" class="pasajeroTabBtn tab-off">
-        <span class="text-2xl block">🔎</span>
-        <span class="block text-[11px] mt-1">Mis facturas</span>
+        <svg><use href="#i-buscar"/></svg>
+        <span>Mis facturas</span>
       </button>
     </nav>
 
-    <main class="bg-white/70 backdrop-blur rounded-[1.75rem] border border-white shadow-sm">
+    <main class="bg-white/60 rounded-[1.75rem] border border-white">
 
     <!-- =================================================================== -->
     <!-- PESTAÑA: PEDIR FACTURA                                              -->
     <!-- =================================================================== -->
     <section id="tabFactura" class="pasajeroTabPanel hidden p-4 space-y-3">
       <!-- Sin QR (o QR inválido): la factura solo se pide escaneando el QR de la unidad -->
-      <div id="avisoSinQr" class="hidden text-center space-y-3 py-3">
-        <svg class="w-28 h-28 mx-auto rebote" viewBox="0 0 120 120" aria-hidden="true">
-          <rect x="34" y="8" width="52" height="96" rx="10" fill="#082022" />
-          <rect x="39" y="18" width="42" height="72" rx="4" fill="#ffffff" />
-          <rect x="47" y="30" width="10" height="10" fill="#082022" /><rect x="63" y="30" width="10" height="10" fill="#082022" />
-          <rect x="47" y="56" width="10" height="10" fill="#082022" /><rect x="63" y="46" width="4" height="4" fill="#082022" />
-          <rect x="69" y="52" width="4" height="4" fill="#082022" /><rect x="63" y="60" width="10" height="6" fill="#082022" />
-          <rect x="47" y="45" width="4" height="4" fill="#082022" /><rect x="53" y="49" width="4" height="4" fill="#082022" />
-          <line x1="36" y1="48" x2="84" y2="48" stroke="#10b981" stroke-width="2.5" />
-          <circle cx="60" cy="97" r="3" fill="#c5b496" />
-        </svg>
-        <p id="txtAvisoSinQr" class="text-base font-extrabold text-[#082022]">Escanea el código QR de la unidad</p>
-        <div class="grid grid-cols-3 gap-2 text-[10px] font-bold text-slate-600">
-          <div class="bg-white border border-slate-200 rounded-2xl p-2"><div class="text-lg">🚕</div>Busca el QR dentro del taxi</div>
-          <div class="bg-white border border-slate-200 rounded-2xl p-2"><div class="text-lg">📷</div>Escanéalo con tu cámara</div>
-          <div class="bg-white border border-slate-200 rounded-2xl p-2"><div class="text-lg">🧾</div>Pide tu factura en 1 minuto</div>
+      <div id="avisoSinQr" class="hidden text-center space-y-4 py-3">
+        <div class="w-20 h-20 mx-auto rounded-3xl bg-[#082022] text-[#c5b496] flex items-center justify-center shadow-lg shadow-[#082022]/20">
+          <svg class="w-10 h-10"><use href="#i-escanear"/></svg>
         </div>
+        <div>
+          <p id="txtAvisoSinQr" class="text-base font-extrabold text-[#082022]">Escanea el código QR de la unidad</p>
+          <p class="text-xs text-slate-500 mt-1">Así tu viaje queda registrado en el vehículo correcto.</p>
+        </div>
+        <ol class="text-left space-y-2 bg-white border border-slate-200 rounded-2xl p-3.5 text-xs text-slate-600">
+          <li class="flex items-center gap-2.5"><span class="paso-num">1</span>Ubica el QR dentro del vehículo.</li>
+          <li class="flex items-center gap-2.5"><span class="paso-num">2</span>Escanéalo con la cámara de tu celular.</li>
+          <li class="flex items-center gap-2.5"><span class="paso-num">3</span>Completa tus datos y recibe tu factura.</li>
+        </ol>
 
         <button id="btnEscanearQr" type="button"
-          class="btn-brillo w-full py-3.5 rounded-2xl bg-[#082022] hover:bg-[#0e3336] active:scale-[0.99] text-white font-extrabold text-sm shadow-lg transition">
-          📷 Abrir cámara y escanear QR
+          class="w-full py-3.5 rounded-2xl bg-[#082022] hover:bg-[#0e3336] active:scale-[0.99] text-white font-bold text-sm shadow-lg shadow-[#082022]/20 transition">
+          Abrir cámara y escanear QR
         </button>
 
         <!-- Lector de QR con la cámara -->
@@ -207,33 +238,35 @@
           <option value=""></option>
         </select>
 
-        <div class="flex items-end justify-between gap-2 px-1">
-          <div>
-            <h2 class="text-base font-extrabold text-[#082022]">Tu factura en 4 pasos ✨</h2>
-            <p class="text-[11px] text-slate-500">Te la enviamos a tu WhatsApp o correo.</p>
+        <div class="px-1 pt-1">
+          <div class="flex items-end justify-between gap-2">
+            <div>
+              <h2 class="text-base font-extrabold text-[#082022]">Solicita tu factura</h2>
+              <p class="text-[11px] text-slate-500">Cuatro pasos. Te la enviamos a tu WhatsApp o correo.</p>
+            </div>
+            <span id="txtProgresoFactura" class="text-[10px] font-bold text-[#14504f] bg-[#14504f]/[.08] border border-[#14504f]/[.15] px-2 py-0.5 rounded-full shrink-0">0 de 4</span>
           </div>
-          <span id="txtProgresoFactura" class="text-[10px] font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full shrink-0">0 de 4</span>
-        </div>
-        <div class="h-2 bg-slate-200 rounded-full overflow-hidden mx-1">
-          <div id="barraProgresoFactura" class="h-full bg-gradient-to-r from-emerald-500 to-teal-400 rounded-full transition-all duration-500" style="width: 0%"></div>
+          <div class="mt-2.5 h-1.5 bg-slate-200/80 rounded-full overflow-hidden">
+            <div id="barraProgresoFactura" class="h-full bg-gradient-to-r from-[#14504f] to-[#2f8f86] rounded-full transition-all duration-700 ease-out" style="width: 0%"></div>
+          </div>
         </div>
 
-        <div id="bloqueUnidadFijaQr" class="hidden bg-emerald-50 border border-emerald-200 rounded-2xl px-3.5 py-2.5 text-xs flex items-center gap-2">
-          <span class="text-base">📍</span>
+        <div id="bloqueUnidadFijaQr" class="hidden bg-[#f2f8f7] border border-[#d3e5e2] rounded-2xl px-3.5 py-2.5 text-xs flex items-center gap-2">
+          <svg class="w-4 h-4 text-[#14504f] shrink-0"><use href="#i-pin"/></svg>
           <span><span class="text-slate-600">Viaje registrado en</span> <strong id="lblUnidadFijaTexto" class="text-[#082022]">Unidad #01</strong></span>
         </div>
 
         <!-- Aviso: unidad bloqueada → solo pago a la cuenta de la empresa -->
-        <div id="avisoUnidadBloqueada" class="hidden bg-rose-50 border border-rose-300 rounded-2xl px-3.5 py-3 text-xs text-rose-800 space-y-1">
-          <p class="font-extrabold text-rose-700">⚠️ Esta unidad tiene pagos pendientes con la empresa</p>
+        <div id="avisoUnidadBloqueada" class="hidden bg-rose-50 border border-rose-200 rounded-2xl px-3.5 py-3 text-xs text-rose-800 space-y-1">
+          <p class="font-extrabold text-rose-700 flex items-center gap-1.5"><svg class="w-4 h-4"><use href="#i-alerta"/></svg>Esta unidad tiene pagos pendientes con la empresa</p>
           <p>Para recibir tu factura, paga a la <b>cuenta de Señor de Huanca Espinar S.A.C.</b> La factura se emitirá cuando confirmemos la recepción de tu pago. <b>No pagues al conductor si necesitas factura.</b></p>
         </div>
 
         <!-- Paso 1: Empresa -->
-        <div class="paso space-y-2">
-          <div class="flex items-center gap-2">
+        <div class="paso space-y-2.5">
+          <div class="flex items-center gap-2.5">
             <span class="paso-num">1</span>
-            <span class="text-sm font-extrabold text-[#082022]">¿A qué empresa facturamos? 🏢</span>
+            <span class="text-sm font-bold text-[#082022]">Empresa a facturar</span>
           </div>
           <select id="pasEmpresaSelect" class="campo">
             <option value="20114915026|COMPAÑIA MINERA ANTAPACCAY S.A.">Compañía Minera Antapaccay S.A. (20114915026)</option>
@@ -246,7 +279,7 @@
             <option value="OTRO">Otra empresa (escribir RUC)</option>
           </select>
 
-          <div id="pasOtroEmpresaBox" class="hidden space-y-2 p-3 bg-[#f4f7f7] rounded-xl border border-slate-200">
+          <div id="pasOtroEmpresaBox" class="hidden space-y-2 p-3 bg-[#f6f9f8] rounded-xl border border-slate-200">
             <div class="relative">
               <input id="pasCustomRuc" type="text" maxlength="11" inputmode="numeric" placeholder="RUC de 11 dígitos" class="campo pr-20" />
               <button id="btnPasBuscarRuc" type="button" class="absolute right-1.5 top-1.5 bg-[#082022] hover:bg-[#0e3336] text-white text-[11px] font-bold px-3 py-1.5 rounded-lg">
@@ -254,31 +287,31 @@
               </button>
             </div>
             <p id="pasRucMsg" class="hidden text-[11px] font-semibold"></p>
-            <input id="pasCustomRazon" type="text" placeholder="Razón social (se llena sola con el RUC)" class="campo" />
+            <input id="pasCustomRazon" type="text" placeholder="Razón social (se completa con el RUC)" class="campo" />
           </div>
         </div>
 
         <!-- Paso 2: Contacto -->
-        <div class="paso space-y-2">
-          <div class="flex items-center gap-2">
+        <div class="paso space-y-2.5">
+          <div class="flex items-center gap-2.5">
             <span class="paso-num">2</span>
-            <span class="text-sm font-extrabold text-[#082022]">¿Dónde te la enviamos? 📲</span>
+            <span class="text-sm font-bold text-[#082022]">¿Dónde te la enviamos?</span>
           </div>
-          <input id="pasContactoInput" type="text" placeholder="Tu WhatsApp (984123456) o correo" class="campo" />
-          <p class="text-[10px] text-slate-500">💡 Con este dato también podrás consultar tu factura después.</p>
+          <input id="pasContactoInput" type="text" placeholder="WhatsApp (984123456) o correo" class="campo" />
+          <p class="text-[10px] text-slate-500">Con este dato también podrás consultar tu factura más adelante.</p>
         </div>
 
         <!-- Paso 3: Viaje -->
         <div class="paso space-y-2.5">
-          <div class="flex items-center gap-2">
+          <div class="flex items-center gap-2.5">
             <span class="paso-num">3</span>
-            <span class="text-sm font-extrabold text-[#082022]">Cuéntanos de tu viaje 🛣️</span>
+            <span class="text-sm font-bold text-[#082022]">Datos del viaje</span>
           </div>
           <div class="grid grid-cols-2 gap-2.5">
             <div>
-              <label class="etiqueta">Monto pagado</label>
+              <label class="etiqueta">Monto</label>
               <div class="relative">
-                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-extrabold text-slate-400">S/</span>
+                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">S/</span>
                 <input id="pasMontoInput" type="number" step="0.01" min="1" placeholder="0.00" class="campo pl-8 text-base font-extrabold" />
               </div>
             </div>
@@ -308,58 +341,64 @@
 
         <!-- Paso 4: Pago -->
         <div class="paso space-y-2.5">
-          <div class="flex items-center gap-2">
+          <div class="flex items-center gap-2.5">
             <span class="paso-num">4</span>
-            <span class="text-sm font-extrabold text-[#082022]">¿Cómo pagaste? 💳</span>
+            <span class="text-sm font-bold text-[#082022]">Forma de pago</span>
           </div>
           <div class="grid grid-cols-2 gap-2">
-            <button type="button" data-pago="conductor|yape" class="pasPagoBtn p-3 rounded-2xl border-2 border-slate-200 bg-white text-left transition hover:-translate-y-0.5 hover:shadow-md">
-              <div class="w-9 h-9 rounded-xl bg-violet-100 flex items-center justify-center text-lg">💜</div>
-              <div class="text-xs font-extrabold text-[#082022] mt-1.5">Yape al conductor</div>
-              <div class="text-[10px] text-slate-500 font-medium">Directo al taxista</div>
+            <button type="button" data-pago="conductor|yape" class="pasPagoBtn relative p-3 rounded-2xl border-[1.5px] border-slate-200 bg-white text-left">
+              <span class="marca-pago absolute top-2.5 right-2.5 w-5 h-5 rounded-full bg-[#14504f] text-white flex items-center justify-center"><svg class="w-3 h-3"><use href="#i-check"/></svg></span>
+              <div class="w-9 h-9 rounded-xl bg-[#f3eefb] text-[#6d28d9] flex items-center justify-center"><svg class="icono"><use href="#i-celular"/></svg></div>
+              <div class="text-xs font-bold text-[#082022] mt-2">Yape al conductor</div>
+              <div class="text-[10px] text-slate-500">Directo al taxista</div>
             </button>
-            <button type="button" data-pago="conductor|efectivo" class="pasPagoBtn p-3 rounded-2xl border-2 border-slate-200 bg-white text-left transition hover:-translate-y-0.5 hover:shadow-md">
-              <div class="w-9 h-9 rounded-xl bg-emerald-100 flex items-center justify-center text-lg">💵</div>
-              <div class="text-xs font-extrabold text-[#082022] mt-1.5">Efectivo</div>
-              <div class="text-[10px] text-slate-500 font-medium">Pagado en la unidad</div>
+            <button type="button" data-pago="conductor|efectivo" class="pasPagoBtn relative p-3 rounded-2xl border-[1.5px] border-slate-200 bg-white text-left">
+              <span class="marca-pago absolute top-2.5 right-2.5 w-5 h-5 rounded-full bg-[#14504f] text-white flex items-center justify-center"><svg class="w-3 h-3"><use href="#i-check"/></svg></span>
+              <div class="w-9 h-9 rounded-xl bg-[#ecf6f1] text-[#047857] flex items-center justify-center"><svg class="icono"><use href="#i-billete"/></svg></div>
+              <div class="text-xs font-bold text-[#082022] mt-2">Efectivo</div>
+              <div class="text-[10px] text-slate-500">Pagado en la unidad</div>
             </button>
-            <button type="button" data-pago="empresa|yape_sac" class="pasPagoBtn col-span-2 p-3 rounded-2xl border-2 border-slate-200 bg-white text-left transition hover:-translate-y-0.5 hover:shadow-md flex items-center gap-3">
-              <div class="w-9 h-9 rounded-xl bg-[#082022] flex items-center justify-center text-lg shrink-0">🏢</div>
-              <div class="min-w-0">
-                <div class="text-xs font-extrabold text-[#082022]">Cuenta de la empresa (Yape / transferencia)</div>
-                <div id="lblCuentaSacInfo" class="text-[10px] text-emerald-700 font-semibold">Yape Empresa Oficial</div>
+            <button type="button" data-pago="empresa|yape_sac" class="pasPagoBtn relative col-span-2 p-3 rounded-2xl border-[1.5px] border-slate-200 bg-white text-left flex items-center gap-3">
+              <span class="marca-pago absolute top-2.5 right-2.5 w-5 h-5 rounded-full bg-[#14504f] text-white flex items-center justify-center"><svg class="w-3 h-3"><use href="#i-check"/></svg></span>
+              <div class="w-9 h-9 rounded-xl bg-[#082022] text-[#c5b496] flex items-center justify-center shrink-0"><svg class="icono"><use href="#i-edificio"/></svg></div>
+              <div class="min-w-0 pr-6">
+                <div class="text-xs font-bold text-[#082022]">Cuenta de la empresa</div>
+                <div id="lblCuentaSacInfo" class="text-[10px] text-slate-500 font-medium">Yape Empresa Oficial</div>
               </div>
             </button>
           </div>
 
           <!-- Pago a la empresa: número de operación obligatorio -->
-          <div id="pasOperacionBox" class="hidden p-3 bg-amber-50 rounded-xl border border-amber-200 space-y-1.5">
-            <label class="etiqueta">N° de operación de tu pago <span class="text-rose-600">*</span></label>
-            <input id="pasOperacionInput" type="text" placeholder="Lo encuentras en tu Yape o voucher" class="campo" />
-            <p class="text-[10px] text-amber-900">Tu factura se emite cuando confirmemos que el pago llegó a la cuenta de la empresa.</p>
+          <div id="pasOperacionBox" class="hidden p-3 bg-[#fbf8f1] rounded-xl border border-[#eadfc8] space-y-1.5">
+            <label class="etiqueta">N° de operación <span class="text-rose-600">*</span></label>
+            <input id="pasOperacionInput" type="text" placeholder="Figura en tu Yape o voucher" class="campo" />
+            <p class="text-[10px] text-slate-600">Tu factura se emite cuando confirmemos que el pago llegó a la cuenta de la empresa.</p>
           </div>
         </div>
 
         <p id="pasFacturaError" class="hidden text-xs font-bold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2"></p>
 
         <button id="btnEnviarSolicitudFactura" type="button"
-          class="btn-brillo w-full py-4 rounded-2xl bg-gradient-to-r from-[#082022] to-[#14504f] hover:opacity-95 active:scale-[0.99] text-white font-extrabold text-sm shadow-lg shadow-[#082022]/25 transition">
+          class="w-full py-4 rounded-2xl bg-[#082022] hover:bg-[#0e3336] active:scale-[0.99] text-white font-bold text-sm shadow-lg shadow-[#082022]/25 transition">
           Solicitar Factura Electrónica
         </button>
-        <p class="text-center text-[10px] text-slate-400">🔒 Tus datos solo se usan para emitir tu factura.</p>
+        <p class="text-center text-[10px] text-slate-400 flex items-center justify-center gap-1"><svg class="w-3.5 h-3.5"><use href="#i-escudo"/></svg>Tus datos solo se usan para emitir tu factura.</p>
       </div>
 
       <!-- Éxito Solicitud de Factura -->
       <div id="exitoFacturaBody" class="hidden space-y-4 text-center py-2">
-        <div class="pop w-16 h-16 rounded-full bg-gradient-to-br from-emerald-400 to-teal-500 text-white flex items-center justify-center mx-auto text-3xl font-extrabold shadow-lg shadow-emerald-500/30">
-          ✓
+        <div class="anillo w-[72px] h-[72px] rounded-full mx-auto">
+          <svg viewBox="0 0 56 56" class="w-[72px] h-[72px]">
+            <circle class="check-circulo" cx="28" cy="28" r="26" fill="none" stroke="#10b981" stroke-width="2.5" />
+            <path class="check-marca" d="M17 29l7 7 15-16" fill="none" stroke="#10b981" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
         </div>
         <div>
           <h2 id="txtTituloExitoFactura" class="text-lg font-extrabold text-[#082022]">Solicitud Registrada en Central</h2>
-          <p class="text-xs text-slate-600 mt-1">¡Listo! 🎉 Guarda tu código para revisar el estado de tu factura.</p>
-          <p class="text-[11px] uppercase tracking-wider font-bold text-slate-500 mt-3">Código de seguimiento</p>
-          <div class="mt-1 inline-flex items-center gap-2 bg-[#082022] px-4 py-2 rounded-2xl shadow-md">
-            <span id="txtTicketFacturaGenerado" class="text-lg font-extrabold text-[#c5b496] tracking-wider">#SH-0000</span>
+          <p class="text-xs text-slate-600 mt-1">Guarda tu código para revisar el estado de tu factura.</p>
+          <p class="text-[10px] uppercase tracking-[.18em] font-bold text-slate-400 mt-4">Código de seguimiento</p>
+          <div class="mt-1.5 inline-flex items-center gap-2 bg-[#082022] px-4 py-2 rounded-2xl shadow-md">
+            <span id="txtTicketFacturaGenerado" class="text-lg font-extrabold text-[#e7dcc6] tracking-wider">#SH-0000</span>
             <button id="btnCopiarTicket" type="button" class="text-[10px] font-bold text-white bg-white/15 hover:bg-white/25 px-2 py-1 rounded-lg">
               Copiar
             </button>
@@ -370,16 +409,16 @@
 
         <!-- Aviso por WhatsApp a la central (el pasajero solo pulsa "Enviar") -->
         <div class="space-y-1.5">
-          <p id="txtInstruccionWa" class="text-[11px] font-bold text-violet-800 bg-violet-50 border border-violet-200 rounded-xl px-3 py-2 text-left"></p>
+          <p id="txtInstruccionWa" class="text-[11px] font-semibold text-slate-700 bg-[#f6f9f8] border border-slate-200 rounded-xl px-3 py-2 text-left"></p>
           <a id="btnWhatsappFactura" href="#" target="_blank"
-            class="block w-full py-3.5 rounded-2xl bg-[#25D366] hover:bg-[#1ebe5b] text-white font-extrabold text-sm text-center shadow-lg shadow-emerald-500/25 transition">
+            class="block w-full py-3.5 rounded-2xl bg-[#1fa855] hover:bg-[#1a9a4d] text-white font-bold text-sm text-center shadow-lg shadow-emerald-600/20 transition">
             Enviar comprobante por WhatsApp
           </a>
         </div>
 
         <button id="btnIrAConsultarMiFactura" type="button"
-          class="w-full py-3 rounded-2xl bg-[#082022] hover:bg-[#0e3336] text-white font-extrabold text-xs transition">
-          Ver estado de mi factura ahora →
+          class="w-full py-3 rounded-2xl bg-[#082022] hover:bg-[#0e3336] text-white font-bold text-xs transition">
+          Ver estado de mi factura →
         </button>
 
         <button id="btnNuevaFacturaPasajero" type="button"
@@ -394,22 +433,22 @@
     <!-- =================================================================== -->
     <section id="tabRetorno" class="pasajeroTabPanel hidden p-4 space-y-3">
       <div id="formRetornoBody" class="space-y-3">
-        <div class="px-1">
-          <h2 class="text-base font-extrabold text-[#082022]">¿A dónde vamos? 🗺️</h2>
-          <p class="text-[11px] text-slate-500">Pide tu taxi y la central te asigna la unidad más cercana.</p>
+        <div class="px-1 pt-1">
+          <h2 class="text-base font-extrabold text-[#082022]">Solicita tu movilidad</h2>
+          <p class="text-[11px] text-slate-500">La central te asigna la unidad disponible más cercana.</p>
         </div>
 
         <!-- Ruta: origen → destino -->
         <div class="paso">
           <div class="flex gap-3">
-            <div class="flex flex-col items-center pt-7 shrink-0">
-              <span class="w-3 h-3 rounded-full bg-emerald-500 ring-4 ring-emerald-100"></span>
-              <span class="flex-1 w-0.5 my-1 bg-[repeating-linear-gradient(to_bottom,#cbd5e1_0_4px,transparent_4px_8px)] min-h-[42px]"></span>
-              <span class="w-3 h-3 rounded-sm bg-rose-500 ring-4 ring-rose-100"></span>
+            <div class="flex flex-col items-center pt-8 shrink-0">
+              <span class="w-3 h-3 rounded-full border-[3px] border-[#14504f] bg-white"></span>
+              <span class="flex-1 w-px my-1 bg-[repeating-linear-gradient(to_bottom,#b6c6c3_0_4px,transparent_4px_8px)] min-h-[44px]"></span>
+              <span class="w-3 h-3 rounded-full bg-[#082022]"></span>
             </div>
             <div class="flex-1 space-y-3 min-w-0">
               <div>
-                <label class="etiqueta">Te recogemos en</label>
+                <label class="etiqueta">Punto de recojo</label>
                 <select id="retOrigenSelect" class="campo">
                   <option value="Garita Mina Antapaccay">Garita Mina Antapaccay</option>
                   <option value="Campamento Tintaya / Coroccohuayco">Campamento Tintaya / Coroccohuayco</option>
@@ -421,7 +460,7 @@
                 <input id="retOrigenCustom" type="text" placeholder="Escribe la dirección o punto exacto" class="hidden mt-2 campo" />
               </div>
               <div>
-                <label class="etiqueta">Te llevamos a</label>
+                <label class="etiqueta">Destino</label>
                 <select id="retDestinoSelect" class="campo">
                   <option value="Plaza de Armas Espinar">Plaza de Armas Espinar</option>
                   <option value="Garita Mina Antapaccay">Garita Mina Antapaccay</option>
@@ -440,14 +479,14 @@
         <div class="paso space-y-2.5">
           <div class="grid grid-cols-2 gap-2.5">
             <div>
-              <label class="etiqueta">⏰ ¿Cuándo?</label>
+              <label class="etiqueta"><svg><use href="#i-reloj"/></svg>Horario</label>
               <select id="retHorarioTipo" class="campo px-2.5">
                 <option value="INMEDIATO">Lo antes posible</option>
                 <option value="PROGRAMADO">Programar hora</option>
               </select>
             </div>
             <div>
-              <label class="etiqueta">👥 Pasajeros</label>
+              <label class="etiqueta"><svg><use href="#i-personas"/></svg>Pasajeros</label>
               <select id="retPasajeros" class="campo px-2.5">
                 <option value="1 pasajero">1 pasajero</option>
                 <option value="2 pasajeros">2 pasajeros</option>
@@ -465,15 +504,15 @@
         <!-- Contacto -->
         <div class="paso space-y-2.5">
           <div>
-            <label class="etiqueta">📲 Tu WhatsApp <span class="text-rose-600">*</span></label>
+            <label class="etiqueta"><svg><use href="#i-mensaje"/></svg>WhatsApp <span class="text-rose-600">*</span></label>
             <input id="retWhatsapp" type="tel" maxlength="12" inputmode="numeric" placeholder="Ej. 984123456" class="campo" />
           </div>
           <div>
-            <label class="etiqueta">🙋 Tu nombre y empresa</label>
+            <label class="etiqueta"><svg><use href="#i-usuario"/></svg>Nombre y empresa</label>
             <input id="retEmpresa" type="text" placeholder="Ej. Ing. Juan Pérez — Antapaccay" class="campo" />
           </div>
           <div>
-            <label class="etiqueta">📝 Referencia (opcional)</label>
+            <label class="etiqueta"><svg><use href="#i-nota"/></svg>Referencia (opcional)</label>
             <input id="retNotas" type="text" placeholder="Ej. Puerta 2, llevo equipaje" class="campo" />
           </div>
         </div>
@@ -481,28 +520,31 @@
         <p id="retError" class="hidden text-xs font-bold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2"></p>
 
         <button id="btnEnviarRetorno" type="button"
-          class="btn-brillo w-full py-4 rounded-2xl bg-gradient-to-r from-amber-400 to-yellow-400 hover:opacity-95 active:scale-[0.99] text-[#082022] font-extrabold text-sm shadow-lg shadow-amber-500/25 transition">
+          class="w-full py-4 rounded-2xl bg-[#082022] hover:bg-[#0e3336] active:scale-[0.99] text-white font-bold text-sm shadow-lg shadow-[#082022]/25 transition">
           Solicitar Unidad Ahora
         </button>
       </div>
 
       <!-- Éxito Retorno -->
       <div id="exitoRetornoBody" class="hidden space-y-4 text-center py-2">
-        <div class="pop w-16 h-16 rounded-full bg-gradient-to-br from-amber-300 to-amber-500 flex items-center justify-center mx-auto text-3xl shadow-lg shadow-amber-500/30">
-          🚕
+        <div class="anillo w-[72px] h-[72px] rounded-full mx-auto">
+          <svg viewBox="0 0 56 56" class="w-[72px] h-[72px]">
+            <circle class="check-circulo" cx="28" cy="28" r="26" fill="none" stroke="#10b981" stroke-width="2.5" />
+            <path class="check-marca" d="M17 29l7 7 15-16" fill="none" stroke="#10b981" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
         </div>
         <div>
-          <span id="badgeTicketRetorno" class="inline-block text-xs font-extrabold px-3 py-1 rounded-full bg-[#082022] text-[#c5b496]">
+          <span id="badgeTicketRetorno" class="inline-block text-xs font-bold px-3 py-1 rounded-full bg-[#082022] text-[#e7dcc6]">
             #RET-0000
           </span>
-          <h2 class="text-lg font-extrabold text-[#082022] mt-2">¡Tu taxi está en camino de ser asignado!</h2>
+          <h2 class="text-lg font-extrabold text-[#082022] mt-2">Solicitud de movilidad enviada</h2>
           <p class="text-xs text-slate-600 mt-1">La central ya recibió tu pedido y te confirmará la unidad por WhatsApp.</p>
         </div>
 
         <div id="resumenRetornoBox" class="text-left bg-white border border-slate-200 rounded-2xl p-3.5 text-xs space-y-1 text-slate-700"></div>
 
         <a id="btnWhatsappRetorno" href="#" target="_blank"
-          class="block w-full py-3.5 rounded-2xl bg-[#25D366] hover:bg-[#1ebe5b] text-white font-extrabold text-sm text-center shadow-lg shadow-emerald-500/25 transition">
+          class="block w-full py-3.5 rounded-2xl bg-[#1fa855] hover:bg-[#1a9a4d] text-white font-bold text-sm text-center shadow-lg shadow-emerald-600/20 transition">
           Confirmar también por WhatsApp
         </a>
 
@@ -517,29 +559,29 @@
     <!-- PESTAÑA: MIS FACTURAS (CONSULTA PRIVADA)                            -->
     <!-- =================================================================== -->
     <section id="tabConsultar" class="pasajeroTabPanel hidden p-4 space-y-3">
-      <div class="px-1">
-        <h2 class="text-base font-extrabold text-[#082022]">¿Ya está tu factura? 🔎</h2>
+      <div class="px-1 pt-1">
+        <h2 class="text-base font-extrabold text-[#082022]">Consulta tus facturas</h2>
         <p class="text-[11px] text-slate-500">
-          Escribe <b>tu WhatsApp, correo</b> o tu <b>código de ticket</b> (<span class="font-bold text-[#082022]">SH-XXXXXX</span>). Por privacidad solo verás tus propios comprobantes.
+          Ingresa tu <b>WhatsApp, correo</b> o <b>código de ticket</b> (SH-XXXXXX). Por privacidad solo verás tus propios comprobantes.
         </p>
       </div>
 
       <div class="paso space-y-2.5">
         <div class="relative">
-          <span class="absolute left-3 top-1/2 -translate-y-1/2 text-base">🔍</span>
+          <svg class="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"><use href="#i-buscar"/></svg>
           <input id="consultaLlaveInput" type="text" placeholder="984123456, correo o SH-4821AB" class="campo pl-10" />
         </div>
         <input id="consultaRucInput" type="text" maxlength="11" inputmode="numeric" placeholder="RUC de la empresa (opcional)" class="campo text-xs" />
         <button id="btnBuscarMisFacturas" type="button"
-          class="w-full py-3 rounded-2xl bg-[#082022] hover:bg-[#0e3336] active:scale-[0.99] text-white font-extrabold text-xs shadow-md transition">
+          class="w-full py-3 rounded-2xl bg-[#082022] hover:bg-[#0e3336] active:scale-[0.99] text-white font-bold text-xs shadow-md transition">
           Buscar mis comprobantes
         </button>
       </div>
 
       <div id="resultadosConsultaBox" class="space-y-2.5 pt-1">
-        <div class="text-center py-4 space-y-1">
-          <div class="text-3xl">📄</div>
-          <p class="text-[11px] text-slate-500">Aquí aparecerán tus facturas y en qué paso van.</p>
+        <div class="text-center py-5 space-y-2">
+          <div class="w-12 h-12 mx-auto rounded-2xl bg-white border border-slate-200 text-slate-400 flex items-center justify-center"><svg class="w-6 h-6"><use href="#i-recibo"/></svg></div>
+          <p class="text-[11px] text-slate-500">Aquí verás tus facturas y en qué etapa se encuentran.</p>
         </div>
       </div>
     </section>
@@ -547,34 +589,34 @@
     </main>
 
     <!-- Consejos y pie de página -->
-    <div class="bg-gradient-to-r from-amber-50 to-yellow-50 border border-amber-200 rounded-2xl px-4 py-3 flex items-center gap-3">
-      <span class="text-xl shrink-0">💡</span>
-      <p id="txtConsejo" class="text-[11px] font-semibold text-amber-900 transition-opacity duration-300">¿Sabías que tu factura llega directo a tu WhatsApp?</p>
+    <div class="bg-white border border-slate-200/80 rounded-2xl px-4 py-3 flex items-center gap-3">
+      <span class="w-8 h-8 rounded-xl bg-[#fbf8f1] text-[#a8925f] flex items-center justify-center shrink-0"><svg class="w-4 h-4"><use href="#i-idea"/></svg></span>
+      <p id="txtConsejo" class="text-[11px] font-medium text-slate-600 transition-opacity duration-500">Tu factura llega directo a tu WhatsApp o correo.</p>
     </div>
 
-    <footer class="text-center space-y-1 pb-4">
-      <a id="linkAyudaWa" href="#" target="_blank" class="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#082022] bg-white border border-slate-200 px-3 py-1.5 rounded-full shadow-sm hover:shadow">
-        💬 ¿Necesitas ayuda? Escríbenos
+    <footer class="text-center space-y-2 pb-4">
+      <a id="linkAyudaWa" href="#" target="_blank" class="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#082022] bg-white border border-slate-200 px-3.5 py-1.5 rounded-full hover:border-slate-300 transition">
+        <svg class="w-3.5 h-3.5"><use href="#i-mensaje"/></svg> ¿Necesitas ayuda? Escríbenos
       </a>
-      <p class="text-[10px] text-slate-400">Señor de Huanca Espinar S.A.C. • Espinar, Cusco 🏔️<br>Viaja seguro, viaja con nosotros</p>
+      <p class="text-[10px] text-slate-400 leading-relaxed">Señor de Huanca Espinar S.A.C. · Espinar, Cusco<br>Viaja seguro, viaja con nosotros</p>
     </footer>
   </div>
 
   <!-- Mensaje emergente al escanear el QR de una unidad bloqueada -->
   <div id="modalAvisoBloqueo" class="hidden fixed inset-0 bg-[#082022]/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-    <div class="bg-white w-full max-w-sm rounded-3xl overflow-hidden shadow-2xl pop">
-      <div class="bg-gradient-to-r from-rose-600 to-rose-500 px-5 py-4 flex items-center gap-3">
-        <span class="text-3xl">⚠️</span>
+    <div class="bg-white w-full max-w-sm rounded-3xl overflow-hidden shadow-2xl revelar">
+      <div class="px-5 pt-5 flex items-start gap-3">
+        <span class="w-10 h-10 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0"><svg class="w-5 h-5"><use href="#i-alerta"/></svg></span>
         <div>
-          <span class="text-[10px] font-extrabold uppercase tracking-wider text-rose-100">Aviso importante</span>
-          <h3 id="tituloAvisoBloqueo" class="text-base font-extrabold text-white">Conductor con pagos pendientes</h3>
+          <span class="text-[10px] font-bold uppercase tracking-wider text-rose-600">Aviso importante</span>
+          <h3 id="tituloAvisoBloqueo" class="text-base font-extrabold text-[#082022]">Conductor con pagos pendientes</h3>
         </div>
       </div>
       <div class="p-5 space-y-3 text-xs text-slate-700">
         <p>Esta unidad tiene pagos pendientes con la empresa. <b>La única forma de recibir tu factura es pagar a la cuenta de Señor de Huanca Espinar S.A.C.</b></p>
         <p>Tu factura quedará <b>pendiente hasta que confirmemos la recepción del dinero</b>. No pagues al conductor si necesitas factura.</p>
-        <p id="lblCuentaAvisoBloqueo" class="font-bold text-[#082022] bg-[#f4f7f7] border border-slate-200 rounded-xl px-3 py-2"></p>
-        <button id="btnCerrarAvisoBloqueo" type="button" class="w-full py-3 rounded-xl bg-[#082022] hover:bg-[#0e3336] text-white font-extrabold">Entendido</button>
+        <p id="lblCuentaAvisoBloqueo" class="font-bold text-[#082022] bg-[#f6f9f8] border border-slate-200 rounded-xl px-3 py-2"></p>
+        <button id="btnCerrarAvisoBloqueo" type="button" class="w-full py-3 rounded-xl bg-[#082022] hover:bg-[#0e3336] text-white font-bold">Entendido</button>
       </div>
     </div>
   </div>
@@ -1286,7 +1328,7 @@
 
       // Saludo según la hora
       const h = new Date().getHours();
-      $("txtSaludo").textContent = h < 12 ? "¡Buenos días! ☀️" : h < 19 ? "¡Buenas tardes! 🌤️" : "¡Buenas noches! 🌙";
+      $("txtSaludo").textContent = h < 12 ? "Buenos días" : h < 19 ? "Buenas tardes" : "Buenas noches";
 
       // Iniciales del conductor en su avatar
       new MutationObserver(() => {
@@ -1307,62 +1349,27 @@
         const pagoOk = !!pagoBtn && (!pagoBtn.dataset.pago.startsWith("empresa") || $("pasOperacionInput").value.trim().length > 0);
         const n = [empresaOk, contactoOk, viajeOk, pagoOk].filter(Boolean).length;
         $("barraProgresoFactura").style.width = (n * 25) + "%";
-        $("txtProgresoFactura").textContent = n === 4 ? "¡Todo listo! 🚀" : `${n} de 4`;
+        $("txtProgresoFactura").textContent = n === 4 ? "Listo para enviar" : `${n} de 4`;
       }
       const form = $("formFacturaBody");
       ["input", "change"].forEach(ev => form.addEventListener(ev, progreso));
       form.addEventListener("click", () => setTimeout(progreso, 0));
       progreso();
 
-      // Confeti al terminar una solicitud
-      function confeti() {
-        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-        const c = document.createElement("canvas");
-        c.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:60";
-        c.width = innerWidth; c.height = innerHeight;
-        document.body.appendChild(c);
-        const ctx = c.getContext("2d");
-        const colores = ["#10b981", "#facc15", "#c5b496", "#14504f", "#f472b6", "#38bdf8"];
-        const piezas = Array.from({ length: 120 }, () => ({
-          x: c.width / 2 + (Math.random() - .5) * 80, y: c.height * .35,
-          vx: (Math.random() - .5) * 9, vy: -Math.random() * 9 - 3,
-          r: Math.random() * 6 + 3, g: Math.random() * Math.PI, col: colores[Math.floor(Math.random() * colores.length)]
-        }));
-        let t = 0;
-        (function frame() {
-          ctx.clearRect(0, 0, c.width, c.height);
-          piezas.forEach(p => {
-            p.vy += .25; p.x += p.vx; p.y += p.vy; p.g += .2;
-            ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.g);
-            ctx.fillStyle = p.col; ctx.fillRect(-p.r / 2, -p.r / 4, p.r, p.r / 2); ctx.restore();
-          });
-          if (++t < 110) requestAnimationFrame(frame); else c.remove();
-        })();
-      }
-      ["exitoFacturaBody", "exitoRetornoBody"].forEach(id => {
-        const el = $(id);
-        let estabaOculto = el.classList.contains("hidden");
-        new MutationObserver(() => {
-          const oculto = el.classList.contains("hidden");
-          if (estabaOculto && !oculto) confeti();
-          estabaOculto = oculto;
-        }).observe(el, { attributes: true, attributeFilter: ["class"] });
-      });
-
       // Consejos que van cambiando
       const consejos = [
-        "¿Sabías que tu factura llega directo a tu WhatsApp?",
-        "Guarda tu código de ticket: con él ves en qué paso va tu factura.",
-        "¿Necesitas volver? Pide tu movilidad y te asignamos una unidad cercana.",
-        "Todas nuestras unidades tienen su QR: así tu viaje queda registrado.",
-        "Viaja tranquilo: conductores identificados y unidades verificadas. 🚕"
+        "Tu factura llega directo a tu WhatsApp o correo.",
+        "Guarda tu código de seguimiento para consultar el estado de tu factura.",
+        "¿Necesitas regresar? Solicita tu movilidad y te asignamos una unidad.",
+        "Cada unidad tiene su propio QR: así tu viaje queda registrado.",
+        "Conductores identificados y unidades verificadas."
       ];
       let i = 0;
       setInterval(() => {
         const el = $("txtConsejo");
         el.style.opacity = 0;
-        setTimeout(() => { i = (i + 1) % consejos.length; el.textContent = consejos[i]; el.style.opacity = 1; }, 300);
-      }, 6000);
+        setTimeout(() => { i = (i + 1) % consejos.length; el.textContent = consejos[i]; el.style.opacity = 1; }, 500);
+      }, 7000);
     })();
   </script>
 

@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#082022" />
   <title>Portal del Conductor | Señor de Huanca Espinar S.A.C.</title>
   <link rel="manifest" href="/manifest.json" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -10,90 +11,177 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
-    body { font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif; }
+    body { font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif; background: #eef2f1; }
+
+    /* ---------- Encabezado con la Torre de Espinar ---------- */
+    .hero { position: relative; overflow: hidden; border-radius: 1.75rem; background: #082022; box-shadow: 0 18px 40px -18px rgba(8,32,34,.55); }
+    .hero-foto { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 28%; transform-origin: 50% 30%; animation: acercar 22s ease-in-out infinite alternate; }
+    .hero-velo { position: absolute; inset: 0; background:
+        linear-gradient(180deg, rgba(8,32,34,.55) 0%, rgba(8,32,34,.1) 32%, rgba(8,32,34,.35) 58%, rgba(8,32,34,.94) 86%, #082022 100%),
+        radial-gradient(120% 60% at 50% 0%, rgba(197,180,150,.18), transparent 60%); }
+    @keyframes acercar { from { transform: scale(1.02); } to { transform: scale(1.12); } }
+    .vidrio { background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.22); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+    /* Al iniciar turno el encabezado se compacta */
+    .hero.compacto .hero-cuerpo { min-height: 190px; }
+    .hero-cuerpo { min-height: 300px; transition: min-height .6s cubic-bezier(.2,.7,.2,1); }
+
+    @keyframes subir { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+    .revelar { opacity: 0; animation: subir .8s cubic-bezier(.2,.7,.2,1) forwards; }
+    .d1 { animation-delay: .15s; } .d2 { animation-delay: .3s; } .d3 { animation-delay: .45s; }
+    .choferTabPanel:not(.hidden), #panelChofer:not(.hidden), #loginBox:not(.hidden) { animation: subir .45s cubic-bezier(.2,.7,.2,1); }
+    @media (prefers-reduced-motion: reduce) {
+      .hero-foto, .revelar, .choferTabPanel:not(.hidden), #panelChofer:not(.hidden), #loginBox:not(.hidden) { animation: none !important; opacity: 1 !important; }
+    }
+
+    .campo { width: 100%; border-radius: .85rem; background: #fff; border: 1.5px solid #dde5e3; padding: .75rem .9rem; font-size: .85rem; font-weight: 600; color: #082022; transition: border-color .2s, box-shadow .2s; }
+    .campo:focus { outline: none; border-color: #14504f; box-shadow: 0 0 0 4px rgba(20,80,79,.12); }
+    .etiqueta { display: flex; align-items: center; gap: .35rem; font-size: .7rem; font-weight: 700; color: #475569; margin-bottom: .4rem; text-transform: uppercase; letter-spacing: .04em; }
+    .etiqueta svg { width: 14px; height: 14px; color: #14504f; }
+
+    /* Placa estilo peruano */
+    .placa { background: #fff; border: 2px solid #0b1f22; border-radius: .45rem; overflow: hidden; min-width: 88px; text-align: center; box-shadow: 0 2px 0 rgba(0,0,0,.2); }
+    .placa-top { background: #1e3a8a; color: #fff; font-size: 7px; font-weight: 800; letter-spacing: .28em; padding: 1px 0; }
+    .placa-num { color: #0b1f22; font-size: 14px; font-weight: 800; letter-spacing: .08em; padding: 1px 6px 2px; font-family: ui-monospace, 'Courier New', monospace; }
+
+    /* Pestañas */
+    .choferTabBtn { border-radius: 1rem; padding: .7rem .4rem .6rem; text-align: center; font-weight: 700; font-size: 11px; transition: all .25s cubic-bezier(.2,.7,.2,1); border: 1px solid transparent; display: flex; flex-direction: column; align-items: center; gap: .3rem; }
+    .choferTabBtn svg { width: 21px; height: 21px; }
+    .tab-off { background: #fff; color: #5b6b75; border-color: #e3e9e8; }
+    .tab-off:hover { color: #082022; border-color: #c9d6d3; transform: translateY(-1px); }
+    .tab-on { background: #082022; color: #fff; box-shadow: 0 10px 22px -10px rgba(8,32,34,.6); }
+    .tab-on svg { color: #c5b496; }
   </style>
 </head>
-<body class="bg-[#f4f7f7] text-[#082022] min-h-screen flex flex-col items-center py-4 px-3 selection:bg-[#082022] selection:text-white">
+<body class="text-[#082022] min-h-screen flex flex-col items-center py-4 px-3 selection:bg-[#082022] selection:text-white">
+
+  <!-- Íconos de línea -->
+  <svg style="display:none" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <symbol id="i-volante" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="2.2"/><path d="M12 14.2V21.5M10 11.4 3 9.5M14 11.4l7-1.9"/></g></symbol>
+      <symbol id="i-surtidor" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 22V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v17M2 22h13M6 8h5"/><path d="M14 11h2a2 2 0 0 1 2 2v3a1.5 1.5 0 0 0 3 0V8.5L18 5"/></g></symbol>
+      <symbol id="i-trofeo" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0Z"/><path d="M17 5h2.5a1.5 1.5 0 0 1 0 3H17M7 5H4.5a1.5 1.5 0 0 0 0 3H7"/></g></symbol>
+      <symbol id="i-pin" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></g></symbol>
+      <symbol id="i-auto" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 17h2a1 1 0 0 0 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5a1.6 1.6 0 0 0-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4a1 1 0 0 0 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/></g></symbol>
+      <symbol id="i-candado" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></g></symbol>
+      <symbol id="i-recibo" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M12 7v10M7 12h10"/></g></symbol>
+      <symbol id="i-salir" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></g></symbol>
+    </defs>
+  </svg>
 
   <div class="w-full max-w-md space-y-4">
-    <!-- Barra superior institucional -->
-    <div class="bg-[#082022] text-white border border-[#163a3d] rounded-2xl px-4 py-3 flex items-center justify-between shadow-md">
-      <div class="flex items-center gap-3">
-        <a href="./index.html" class="w-10 h-10 rounded-xl overflow-hidden bg-[#0c2b2e] border border-[#c5b496]/30 flex items-center justify-center shrink-0" title="Volver al inicio">
-          <img src="./logo.png" alt="Logo"
-               onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
-               class="w-full h-full object-contain" />
-          <span style="display:none" class="text-[10px] font-extrabold text-[#c5b496]">SH</span>
-        </a>
-        <div>
-          <h1 class="text-sm font-extrabold text-white leading-tight">Señor de Huanca Espinar</h1>
-          <p class="text-[11px] text-[#c5b496]">Portal Oficial del Conductor</p>
+
+    <!-- ================================================================= -->
+    <!-- ENCABEZADO: TORRE DE ESPINAR                                       -->
+    <!-- ================================================================= -->
+    <header id="heroChofer" class="hero text-white">
+      <img class="hero-foto" src="./espinar-torre-2.jpg" alt="Torre de Espinar" onerror="this.remove()" />
+      <div class="hero-velo"></div>
+
+      <!-- Camino de la sierra con un auto que lo recorre -->
+      <svg class="absolute bottom-0 left-0 w-full h-20 pointer-events-none" viewBox="0 0 400 100" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="gCerroC" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14504f" stop-opacity="0"/><stop offset="1" stop-color="#082022" stop-opacity=".9"/></linearGradient>
+          <radialGradient id="gLuzC"><stop offset="0" stop-color="#fff6d6"/><stop offset="1" stop-color="#fff6d6" stop-opacity="0"/></radialGradient>
+        </defs>
+        <path d="M0,70 L55,48 L95,62 L150,36 L210,64 L260,44 L320,60 L365,42 L400,52 L400,100 L0,100 Z" fill="url(#gCerroC)" />
+        <path id="rutaHeroC" d="M-20,92 C80,78 150,96 230,86 S360,72 420,84" fill="none" stroke="#c5b496" stroke-opacity=".55" stroke-width="1.2" stroke-dasharray="6 6" />
+        <g>
+          <circle r="9" fill="url(#gLuzC)" opacity=".9" />
+          <rect x="-7" y="-2.6" width="14" height="5.2" rx="2.2" fill="#f5f0e6" />
+          <rect x="-3.5" y="-5" width="7" height="3" rx="1.2" fill="#f5f0e6" />
+          <animateMotion dur="14s" repeatCount="indefinite" rotate="auto"><mpath href="#rutaHeroC" /></animateMotion>
+        </g>
+      </svg>
+
+      <div class="hero-cuerpo relative flex flex-col justify-between px-5 pt-4 pb-7">
+        <div class="flex items-center justify-between gap-2 revelar">
+          <a href="./index.html" class="vidrio inline-flex items-center gap-1 text-[11px] font-bold text-white/90 hover:text-white px-3 py-1 rounded-full transition">← Inicio</a>
+          <div id="badgeConexion" class="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-200 border border-emerald-400/30">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            En Línea
+          </div>
+        </div>
+
+        <div class="space-y-3">
+          <div class="flex items-center gap-1.5 text-[11px] font-semibold text-[#e7dcc6] revelar d1">
+            <svg class="w-3.5 h-3.5"><use href="#i-pin"/></svg>
+            Espinar · Cusco
+          </div>
+          <div class="revelar d2">
+            <p id="txtSaludoChofer" class="text-sm font-semibold text-[#e7dcc6]">Hola</p>
+            <h1 id="txtTituloHero" class="text-[1.6rem] leading-[1.15] font-extrabold tracking-tight">Portal del Conductor</h1>
+          </div>
+          <div class="flex items-center gap-2.5 revelar d3">
+            <div class="w-9 h-9 rounded-xl overflow-hidden bg-[#0c2b2e] border border-white/25 flex items-center justify-center shrink-0">
+              <img src="./logo.png" alt="Logo" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" class="w-full h-full object-contain" />
+              <span style="display:none" class="text-[10px] font-extrabold text-[#c5b496]">SH</span>
+            </div>
+            <p id="txtSubHero" class="text-[11px] text-white/75 leading-snug">Señor de Huanca Espinar S.A.C.<br>Buen viaje y maneja con cuidado</p>
+          </div>
         </div>
       </div>
-      <div id="badgeConexion" class="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-200 border border-emerald-400/30">
-        <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-        En Línea
-      </div>
-    </div>
+    </header>
 
     <!-- Pantalla de ingreso del conductor -->
-    <div id="loginBox" class="bg-white border border-slate-200/90 rounded-3xl p-6 space-y-4 shadow-lg shadow-slate-200/60">
-      <div class="space-y-1">
-        <span class="inline-block text-[10px] font-extrabold uppercase tracking-wider text-[#082022] bg-[#082022]/8 px-2.5 py-0.5 rounded-full">
-          Inicio de Jornada
-        </span>
-        <h2 class="text-lg font-extrabold text-[#082022]">Identificación de Unidad</h2>
-        <p class="text-xs text-slate-500">Selecciona tu unidad e ingresa tu DNI para acceder a tu panel.</p>
+    <div id="loginBox" class="bg-white border border-slate-200/80 rounded-3xl p-6 space-y-4 shadow-[0_12px_30px_-18px_rgba(8,32,34,.45)]">
+      <div class="flex items-center gap-3">
+        <span class="w-11 h-11 rounded-2xl bg-[#082022] text-[#c5b496] flex items-center justify-center shrink-0"><svg class="w-5 h-5"><use href="#i-volante"/></svg></span>
+        <div>
+          <h2 class="text-lg font-extrabold text-[#082022] leading-tight">Inicia tu turno</h2>
+          <p class="text-xs text-slate-500">Selecciona tu unidad e ingresa tu DNI.</p>
+        </div>
       </div>
       <div>
-        <label class="block text-xs text-slate-700 mb-1.5 font-bold">Selecciona tu Unidad (01 - 20)</label>
-        <select id="selectUnidad" class="w-full rounded-xl bg-[#f8fafa] border border-slate-300 px-3.5 py-2.5 text-sm font-semibold text-[#082022] focus:border-[#082022] focus:outline-none"></select>
+        <label class="etiqueta"><svg><use href="#i-auto"/></svg>Tu unidad</label>
+        <select id="selectUnidad" class="campo"></select>
       </div>
       <div>
-        <label class="block text-xs text-slate-700 mb-1.5 font-bold">DNI del Conductor (Clave de acceso)</label>
-        <input id="inputDni" type="password" inputmode="numeric" maxlength="8" placeholder="Ingresa tu DNI de 8 dígitos" class="w-full rounded-xl bg-[#f8fafa] border border-slate-300 px-3.5 py-2.5 text-sm font-semibold text-[#082022] focus:border-[#082022] focus:outline-none" />
+        <label class="etiqueta"><svg><use href="#i-candado"/></svg>DNI (clave de acceso)</label>
+        <input id="inputDni" type="password" inputmode="numeric" maxlength="8" placeholder="8 dígitos" class="campo tracking-[.3em]" />
       </div>
       <p id="loginError" class="hidden text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2 font-semibold"></p>
-      <button id="btnIngresar" type="button" class="w-full bg-[#082022] hover:bg-[#0f3538] active:scale-[0.99] text-white font-extrabold py-3.5 rounded-2xl text-sm shadow-md transition">
-        Ingresar a mi Turno →
+      <button id="btnIngresar" type="button" class="w-full bg-[#082022] hover:bg-[#0f3538] active:scale-[0.99] text-white font-bold py-3.5 rounded-2xl text-sm shadow-lg shadow-[#082022]/20 transition">
+        Ingresar a mi turno →
       </button>
     </div>
 
     <!-- Panel Principal del Conductor -->
     <div id="panelChofer" class="hidden space-y-4">
 
-      <!-- Cabecera de Bienvenida Personalizada -->
-      <div class="bg-white border border-slate-200/90 rounded-3xl px-5 py-4 shadow-sm flex items-center justify-between gap-3">
-        <div class="space-y-0.5">
-          <div class="flex items-center gap-2">
-            <span id="lblUnidad" class="text-[10px] font-extrabold uppercase tracking-wider bg-[#082022] text-[#c5b496] px-2.5 py-0.5 rounded-full">
+      <!-- Tarjeta del conductor -->
+      <div class="bg-white border border-slate-200/80 rounded-3xl px-4 py-4 shadow-[0_12px_30px_-18px_rgba(8,32,34,.45)] flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <div id="avatarConductor" class="w-12 h-12 rounded-full bg-gradient-to-br from-[#14504f] to-[#082022] text-[#e7dcc6] ring-2 ring-[#c5b496]/50 ring-offset-2 flex items-center justify-center text-sm font-extrabold shrink-0">SH</div>
+          <div class="min-w-0">
+            <span id="lblUnidad" class="text-[10px] font-bold uppercase tracking-wider text-slate-500">
               UNIDAD #01
             </span>
-            <span id="lblPlaca" class="text-[11px] font-semibold text-slate-500">Placa • Vehículo</span>
-          </div>
-          <div class="pt-1">
-            <span class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-700 block">
-              BIENVENIDO:
-            </span>
-            <h2 id="lblChofer" class="text-lg font-extrabold text-[#082022] leading-tight">
+            <h2 id="lblChofer" class="text-base font-extrabold text-[#082022] leading-tight truncate">
               Conductor
             </h2>
+            <span id="lblPlaca" class="text-[11px] font-medium text-slate-500 block truncate">Placa • Vehículo</span>
           </div>
         </div>
-        <button id="btnSalir" type="button" class="text-xs font-bold text-slate-500 hover:text-[#082022] bg-slate-100 hover:bg-slate-200/80 px-3 py-1.5 rounded-xl transition shrink-0">
-          Cambiar
-        </button>
+        <div class="flex flex-col items-end gap-2 shrink-0">
+          <div class="placa">
+            <div class="placa-top">PERÚ</div>
+            <div id="placaVisual" class="placa-num">—</div>
+          </div>
+          <button id="btnSalir" type="button" class="inline-flex items-center gap-1 text-[11px] font-bold text-slate-500 hover:text-[#082022] transition">
+            <svg class="w-3.5 h-3.5"><use href="#i-salir"/></svg>Cambiar
+          </button>
+        </div>
       </div>
 
       <!-- Botón Principal: Registrar Factura de Viaje -->
-      <button id="btnAbrirModalNuevaFactura" type="button" class="w-full bg-[#082022] hover:bg-[#0e3336] active:scale-[0.99] text-white rounded-3xl p-4 shadow-lg shadow-[#082022]/15 border border-[#194448] flex items-center justify-between transition">
+      <button id="btnAbrirModalNuevaFactura" type="button" class="w-full bg-[#082022] hover:bg-[#0e3336] active:scale-[0.99] text-white rounded-3xl p-4 shadow-lg shadow-[#082022]/20 border border-[#194448] flex items-center justify-between transition">
         <div class="text-left">
-          <div class="text-[10px] font-extrabold uppercase tracking-wider text-[#c5b496]">¿Pasajero sin QR o apurado?</div>
-          <div class="text-base font-extrabold text-white mt-0.5">+ Registrar Factura de Viaje</div>
-          <div class="text-[11px] text-slate-300">Envía los datos directo a la Central S.A.C.</div>
+          <div class="text-[10px] font-bold uppercase tracking-wider text-[#c5b496]">¿Pasajero sin QR o apurado?</div>
+          <div class="text-base font-extrabold text-white mt-0.5">Registrar factura de viaje</div>
+          <div class="text-[11px] text-slate-300">Envía los datos directo a la central</div>
         </div>
-        <div class="w-11 h-11 rounded-2xl bg-white/10 border border-[#c5b496]/30 text-[#c5b496] flex items-center justify-center text-2xl font-extrabold shrink-0">
-          +
+        <div class="w-11 h-11 rounded-2xl bg-white/10 border border-[#c5b496]/30 text-[#c5b496] flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5"><use href="#i-recibo"/></svg>
         </div>
       </button>
 
@@ -104,15 +192,18 @@
       </div>
 
       <!-- NAVEGACIÓN POR PESTAÑAS DEL CONDUCTOR -->
-      <div class="grid grid-cols-3 gap-1.5 bg-white p-1.5 rounded-2xl border border-slate-200/90 shadow-sm">
-        <button type="button" data-chofer-tab="tabTurno" class="choferTabBtn py-2.5 px-2 rounded-xl text-xs font-extrabold bg-[#082022] text-white shadow-sm transition flex items-center justify-center gap-1.5">
-          Mi Turno
+      <div class="grid grid-cols-3 gap-2">
+        <button type="button" data-chofer-tab="tabTurno" class="choferTabBtn tab-on">
+          <svg><use href="#i-volante"/></svg>
+          <span>Mi turno</span>
         </button>
-        <button type="button" data-chofer-tab="tabSubirFactura" class="choferTabBtn py-2.5 px-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition flex items-center justify-center gap-1.5">
-          Grifo/Taller
+        <button type="button" data-chofer-tab="tabSubirFactura" class="choferTabBtn tab-off">
+          <svg><use href="#i-surtidor"/></svg>
+          <span>Grifo / Taller</span>
         </button>
-        <button type="button" data-chofer-tab="tabRanking" class="choferTabBtn py-2.5 px-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition flex items-center justify-center gap-1.5">
-          🏆 Metas
+        <button type="button" data-chofer-tab="tabRanking" class="choferTabBtn tab-off">
+          <svg><use href="#i-trofeo"/></svg>
+          <span>Metas</span>
         </button>
       </div>
 
@@ -735,9 +826,7 @@
     function activarTabChofer(id) {
       document.querySelectorAll(".choferTabBtn").forEach(b => {
         const activo = b.dataset.choferTab === id;
-        b.className = activo
-          ? "choferTabBtn py-2.5 px-2 rounded-xl text-xs font-extrabold bg-[#082022] text-white shadow-sm transition flex items-center justify-center gap-1.5"
-          : "choferTabBtn py-2.5 px-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition flex items-center justify-center gap-1.5";
+        b.className = activo ? "choferTabBtn tab-on" : "choferTabBtn tab-off";
       });
       document.querySelectorAll(".choferTabPanel").forEach(p => p.classList.add("hidden"));
       document.getElementById(id).classList.remove("hidden");
@@ -1551,15 +1640,15 @@
       document.getElementById("barraMeta").className = `h-full transition-all duration-300 ${falta === 0 ? "bg-emerald-600" : "bg-amber-500"}`;
       const premioYa = misPremios.some(p => p.mes === mes);
       const txtFalta = falta === 0
-        ? (premioYa ? `🎉 ¡Meta cumplida! Tu premio ya está abajo.` : `🎉 ¡Meta cumplida! Tu premio se genera al cierre del mes.`)
+        ? (premioYa ? `¡Meta cumplida! Tu premio ya está abajo.` : `¡Meta cumplida! Tu premio se genera al cierre del mes.`)
         : `Te faltan S/ ${falta.toFixed(2)} para tu tanqueo gratis.`;
       document.getElementById("txtMetaFalta").textContent = txtFalta;
       const pend = document.getElementById("txtMetaPendiente");
       pend.textContent = `S/ ${porRevisar.toFixed(2)} más están por revisar en gerencia.`;
       pend.classList.toggle("hidden", porRevisar <= 0);
       document.getElementById("txtMetaCorta").textContent = falta === 0
-        ? `🏆 ${nombreMes(mes)}: ¡meta cumplida! (S/ ${aprobado.toFixed(2)})`
-        : `🏆 Meta de ${nombreMes(mes)}: S/ ${aprobado.toFixed(2)} de S/ ${meta.toFixed(2)} — te faltan S/ ${falta.toFixed(2)}`;
+        ? `${nombreMes(mes)}: ¡meta cumplida! (S/ ${aprobado.toFixed(2)})`
+        : `Meta de ${nombreMes(mes)}: S/ ${aprobado.toFixed(2)} de S/ ${meta.toFixed(2)} — te faltan S/ ${falta.toFixed(2)}`;
     }
 
     function renderPremios() {
@@ -1598,7 +1687,7 @@
         cont.innerHTML = `<p class="text-center py-3">El ranking se actualiza cuando gerencia emite facturas y aprueba comprobantes.</p>`;
         miPos.classList.add("hidden");
       } else {
-        const medalla = i => ["🥇", "🥈", "🥉"][i] || `${i + 1}.`;
+        const medalla = i => `<span class="inline-flex w-6 h-6 rounded-full items-center justify-center text-[11px] font-extrabold ${["bg-[#c5b496] text-[#082022]", "bg-slate-300 text-[#082022]", "bg-[#d8a47f] text-[#082022]"][i] || "bg-slate-100 text-slate-500"}">${i + 1}</span>`;
         cont.innerHTML = filas.slice(0, 10).map((f, i) => {
           const soyYo = unidadActiva && f.unidadId === unidadActiva.id;
           return `
@@ -1626,7 +1715,7 @@
       const box = document.getElementById("boxGanadorAnterior");
       const g = rankingAnterior?.conductorDelMes;
       if (g) {
-        box.innerHTML = `🏆 <b>Conductor del mes de ${esc(nombreMes(rankingAnterior.mes))}:</b> ${esc(g.chofer)} (Unidad #${esc(g.numero)}) con ${g.puntos} puntos.`;
+        box.innerHTML = `<b>Conductor del mes de ${esc(nombreMes(rankingAnterior.mes))}:</b> ${esc(g.chofer)} (Unidad #${esc(g.numero)}) con ${g.puntos} puntos.`;
         box.classList.remove("hidden");
       } else {
         box.classList.add("hidden");
@@ -2020,6 +2109,38 @@
         btn.textContent = "Enviar Factura y Foto a Gerencia";
       }
     });
+  </script>
+
+  <!-- Detalles visuales (solo apariencia; no cambian el funcionamiento del portal) -->
+  <script>
+    (function () {
+      const $ = (id) => document.getElementById(id);
+      const h = new Date().getHours();
+      const saludo = h < 12 ? "Buenos días" : h < 19 ? "Buenas tardes" : "Buenas noches";
+      $("txtSaludoChofer").textContent = saludo;
+
+      // Al iniciar turno: saludo con el nombre, iniciales, placa y encabezado compacto
+      function actualizarCabecera() {
+        const enTurno = !$("panelChofer").classList.contains("hidden");
+        $("heroChofer").classList.toggle("compacto", enTurno);
+        const nombre = $("lblChofer").textContent.trim();
+        if (enTurno && nombre && nombre !== "Conductor") {
+          const p = nombre.split(/\s+/);
+          $("txtSaludoChofer").textContent = `${saludo}, ${p[0]}`;
+          $("txtTituloHero").textContent = "Buen turno";
+          $("avatarConductor").textContent = (p[0][0] + (p[1] ? p[1][0] : "")).toUpperCase();
+        } else {
+          $("txtSaludoChofer").textContent = saludo;
+          $("txtTituloHero").textContent = "Portal del Conductor";
+        }
+        const placa = $("lblPlaca").textContent.split("•")[0].trim();
+        if (placa && placa !== "Placa") $("placaVisual").textContent = placa;
+      }
+      const obs = new MutationObserver(actualizarCabecera);
+      obs.observe($("panelChofer"), { attributes: true, attributeFilter: ["class"] });
+      ["lblChofer", "lblPlaca"].forEach(id => obs.observe($(id), { childList: true, characterData: true, subtree: true }));
+      actualizarCabecera();
+    })();
   </script>
 </body>
 </html>
