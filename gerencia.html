@@ -8,6 +8,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     body { font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif; }
@@ -114,7 +116,7 @@
     </header>
 
     <!-- Navegación Principal por Pestañas -->
-    <nav class="grid grid-cols-2 md:grid-cols-5 gap-2 bg-white p-1.5 rounded-2xl border border-slate-200/90 shadow-sm">
+    <nav class="grid grid-cols-2 md:grid-cols-6 gap-2 bg-white p-1.5 rounded-2xl border border-slate-200/90 shadow-sm">
       <button data-tab="tabCentral" class="tabBtn py-2.5 px-3 rounded-xl text-xs font-extrabold bg-[#082022] text-white shadow-xs transition">
         1. Central En Vivo
       </button>
@@ -129,6 +131,9 @@
       </button>
       <button data-tab="tabMetas" class="tabBtn py-2.5 px-3 rounded-xl text-xs font-bold text-slate-600 hover:bg-[#f4f7f7] transition">
         5. Metas y Ranking 🏆
+      </button>
+      <button data-tab="tabMapa" class="tabBtn py-2.5 px-3 rounded-xl text-xs font-bold text-slate-600 hover:bg-[#f4f7f7] transition">
+        6. Mapa en vivo
       </button>
     </nav>
 
@@ -261,6 +266,36 @@
         </button>
       </div>
       <div id="gridQrs" class="grid grid-cols-2 sm:grid-cols-4 gap-4"></div>
+    </div>
+
+    <!-- ==================================================================== -->
+    <!-- PESTAÑA 6: MAPA EN VIVO DE LA FLOTA E HISTORIAL DE RECORRIDOS        -->
+    <!-- ==================================================================== -->
+    <div id="tabMapa" class="tabPanel hidden space-y-5">
+      <div class="grid lg:grid-cols-3 gap-4">
+        <div class="lg:col-span-2 bg-white border border-slate-200/90 rounded-3xl p-3 shadow-sm">
+          <div id="mapaFlota" class="rounded-2xl" style="height: 480px; z-index: 0;"></div>
+        </div>
+        <div class="bg-white border border-slate-200/90 rounded-3xl p-4 shadow-sm space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-extrabold text-[#082022] uppercase tracking-wide">Unidades en servicio</h2>
+            <span id="badgeEnServicio" class="text-xs font-extrabold bg-[#082022] text-[#c5b496] px-2.5 py-0.5 rounded-full">0</span>
+          </div>
+          <p class="text-[11px] text-slate-500">Verde: enviando en vivo · Ámbar: sin señal hace más de 1 min · Gris: asignado, aún no inicia.</p>
+          <div id="listaEnServicio" class="space-y-2 text-xs max-h-[400px] overflow-y-auto pr-0.5">
+            <p class="text-slate-500">Ninguna unidad en servicio ahora.</p>
+          </div>
+        </div>
+      </div>
+      <div class="bg-white border border-slate-200/90 rounded-3xl p-5 shadow-sm space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-extrabold text-[#082022] uppercase tracking-wide">Historial de servicios</h2>
+          <span id="txtRecorridoSel" class="text-[11px] font-semibold text-slate-500"></span>
+        </div>
+        <div id="listaHistorialServicios" class="space-y-2 text-xs">
+          <p class="text-slate-500">Todavía no hay servicios terminados.</p>
+        </div>
+      </div>
     </div>
 
     <!-- ==================================================================== -->
@@ -496,7 +531,7 @@
       estadoBloqueo, textoSaldo, escribirMovimientoTx, refOperacion, normalizarOperacion,
       linkWhatsapp, tsMs, r2, setDoc, getDoc, generarTicket, DIA_MS,
       mesClave, mesAnterior, nombreMes, claveComprobante, estadoGasto, mesDeGasto,
-      programaConDefaults, estadoPremio, esc, ENTORNO
+      programaConDefaults, estadoPremio, esc, ENTORNO, generarTokenSeguimiento, enlaceSeguimiento
     } from "./firebase-config.js";
 
     let solicitudes = [];
@@ -508,6 +543,7 @@
     let filtroSolicitudes = "todas";
     let programa = programaConDefaults(null);
     let premios = [];
+    let servicios = [];
 
     // Las funciones nuevas (saldos, abonos, verificación de pagos) necesitan Firebase
     function requiereFirebase() {
@@ -599,6 +635,14 @@
         renderRetornos();
       });
 
+      // Servicios con seguimiento en vivo (mapa de la flota y estado de los retornos)
+      onSnapshot(collection(db, "servicios"), (snap) => {
+        servicios = [];
+        snap.forEach(d => servicios.push({ id: d.id, ...d.data() }));
+        renderRetornos();
+        renderMapaFlota();
+      });
+
       onSnapshot(query(collection(db, "gastos"), orderBy("createdAt", "desc")), (snap) => {
         gastos = [];
         snap.forEach(d => gastos.push({ id: d.id, ...d.data() }));
@@ -643,38 +687,81 @@
         cont.innerHTML = `<p class="text-amber-900/80">Sin reservas de retorno pendientes.</p>`;
         return;
       }
-      cont.innerHTML = retornos.map(r => `
+      const ESTADO_SRV = {
+        asignado: ["Esperando que el chofer inicie", "bg-amber-100 text-amber-800"],
+        activo: ["En camino · en vivo", "bg-emerald-100 text-emerald-800"],
+        terminado: ["Viaje terminado", "bg-slate-200 text-slate-700"]
+      };
+      cont.innerHTML = retornos.map(r => {
+        const s = r.servicioId ? servicios.find(x => x.id === r.servicioId) : null;
+        const est = s ? ESTADO_SRV[s.estado] : null;
+        const enCurso = s && s.estado === "activo";
+        const msg = s ? `Hola, te saluda la central de Señor de Huanca. Tu movilidad${r.ticketCodigo ? " " + r.ticketCodigo : ""} fue asignada: Unidad #${s.unidadNumero} (placa ${s.placa}), conductor ${s.chofer}. Sigue tu taxi en vivo aquí: ${enlaceSeguimiento(s.token)}` : "";
+        return `
         <div class="bg-white border border-amber-200/90 rounded-2xl p-3.5 shadow-xs flex flex-col justify-between gap-2.5">
           <div>
             <div class="flex justify-between items-center gap-2">
-              <span class="font-extrabold text-[#082022]">${r.origen} → ${r.destino}</span>
+              <span class="font-extrabold text-[#082022]">${esc(r.origen)} → ${esc(r.destino)}</span>
               <span class="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full shrink-0 ${r.estado === 'asignado' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
-                ${r.estado === 'asignado' ? 'Unidad #' + r.unidadAsignada : 'Pendiente'}
+                ${r.estado === 'asignado' ? 'Unidad #' + esc(r.unidadAsignada) : 'Pendiente'}
               </span>
             </div>
-            <p class="text-slate-600 mt-1"><b>Hora/Contacto:</b> ${r.horaContacto} • <b>Cliente:</b> ${r.empresa}</p>
+            <p class="text-slate-600 mt-1"><b>Hora/Contacto:</b> ${esc(r.horaContacto)} • <b>Cliente:</b> ${esc(r.empresa)}</p>
+            ${est ? `<p class="mt-1.5"><span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${est[1]}">${est[0]}</span></p>` : ""}
           </div>
+          ${s && s.estado !== "terminado" ? `
+          <div class="grid grid-cols-2 gap-2">
+            <a href="${linkWhatsapp(r.contacto, msg)}" target="_blank" class="text-center bg-[#1fa855] hover:bg-[#1a9a4d] text-white font-bold px-3 py-1.5 rounded-xl text-[11px]">Enviar seguimiento al pasajero</a>
+            <a href="${enlaceSeguimiento(s.token)}" target="_blank" class="text-center bg-white border border-slate-300 hover:bg-slate-50 text-[#082022] font-bold px-3 py-1.5 rounded-xl text-[11px]">Ver seguimiento</a>
+          </div>` : ""}
+          ${enCurso || (s && s.estado === "terminado") ? "" : `
           <div class="flex items-center gap-2 pt-1">
             <select id="selRet-${r.id}" class="flex-1 rounded-xl bg-[#f8fafa] border border-slate-300 px-2.5 py-1.5 text-xs font-semibold text-[#082022]">
-              ${unidades.filter(u => !estaBloqueada(u)).map(u => `<option value="${u.numero}">Unidad #${u.numero} (${u.chofer})</option>`).join("")}
+              ${unidades.filter(u => !estaBloqueada(u)).map(u => `<option value="${u.numero}">Unidad #${u.numero} (${esc(u.chofer)})</option>`).join("")}
             </select>
             <button onclick="window.asignarRetorno('${r.id}')" type="button" class="bg-[#082022] hover:bg-[#0e3336] text-white font-bold px-3.5 py-1.5 rounded-xl text-xs transition">
-              Asignar
+              ${s ? "Reasignar" : "Asignar"}
             </button>
-          </div>
-        </div>
-      `).join("");
+          </div>`}
+        </div>`;
+      }).join("");
     }
 
+    // Asignar un retorno crea un servicio "asignado" con su enlace de seguimiento.
+    // El chofer lo ve en su portal y lo inicia; si se reasigna antes de iniciar, el anterior se cancela.
     window.asignarRetorno = async (id) => {
+      if (!requiereFirebase()) return;
       const sel = document.getElementById("selRet-" + id);
       const num = sel ? sel.value : "01";
-      if (isFirebaseConfigured && db) {
-        await updateDoc(doc(db, "retornos", id), { estado: "asignado", unidadAsignada: num });
-      } else {
-        retornos = retornos.map(r => r.id === id ? { ...r, estado: "asignado", unidadAsignada: num } : r);
-        localStorage.setItem("sh_retornos", JSON.stringify(retornos));
-        renderRetornos();
+      const u = unidades.find(x => x.numero === num);
+      const r = retornos.find(x => x.id === id);
+      if (!u || !r) return;
+      try {
+        await runTransaction(db, async (tx) => {
+          const refRet = doc(db, "retornos", id);
+          const rs = await tx.get(refRet);
+          if (!rs.exists()) throw new Error("La reserva ya no existe.");
+          const actual = rs.data();
+          let anterior = null;
+          if (actual.servicioId) {
+            const refAnt = doc(db, "servicios", actual.servicioId);
+            const sa = await tx.get(refAnt);
+            if (sa.exists()) anterior = { ref: refAnt, ...sa.data() };
+          }
+          if (anterior && anterior.estado === "activo") throw new Error("El chofer ya inició este servicio; no se puede reasignar.");
+          if (anterior && anterior.estado === "asignado") tx.update(anterior.ref, { estado: "cancelado", canceladoMs: Date.now() });
+          const refSrv = doc(collection(db, "servicios"));
+          tx.set(refSrv, {
+            unidadId: u.id, unidadNumero: u.numero, placa: u.placa, chofer: u.chofer,
+            token: generarTokenSeguimiento(), estado: "asignado", creadoMs: Date.now(), inicioMs: null, finMs: null,
+            ultimaPos: null, actualizadoMs: Date.now(), puntos: 0,
+            retornoId: id, recojo: actual.origen || "", destino: actual.destino || "",
+            horario: String(actual.horaContacto || "").split("•")[0].trim(), pasajero: actual.empresa || "", notas: actual.notas || ""
+          });
+          tx.update(refRet, { estado: "asignado", unidadAsignada: num, servicioId: refSrv.id });
+        });
+      } catch (e) {
+        alert("No se pudo asignar: " + e.message);
       }
     };
 
@@ -1651,6 +1738,108 @@
       } catch (e) {
         alert("No se pudo marcar: " + e.message);
       }
+    };
+
+    // =========================================================================
+    // MAPA EN VIVO DE LA FLOTA E HISTORIAL DE RECORRIDOS
+    // =========================================================================
+    let mapaFlota = null, capaRecorrido = null, desuscribirRecorrido = null, servicioSel = null;
+    const marcadoresFlota = {};
+    const haceTxt = ms => { const s = Math.max(0, Math.round(ms / 1000)); return s < 60 ? `hace ${s} s` : s < 3600 ? `hace ${Math.round(s / 60)} min` : `hace ${Math.round(s / 3600)} h`; };
+    const fechaHora = ms => ms ? new Date(ms).toLocaleString("es-PE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—";
+
+    function iniciarMapaFlota() {
+      if (mapaFlota || typeof L === "undefined") return;
+      mapaFlota = L.map("mapaFlota").setView([-14.7924, -71.4127], 13);
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+      }).addTo(mapaFlota);
+      capaRecorrido = L.polyline([], { color: "#14504f", weight: 5, opacity: .8 }).addTo(mapaFlota);
+      renderMapaFlota(true);
+    }
+    document.querySelector('[data-tab="tabMapa"]').addEventListener("click", () => {
+      setTimeout(() => { iniciarMapaFlota(); mapaFlota && mapaFlota.invalidateSize(); }, 60);
+    });
+
+    function iconoUnidad(numero, color) {
+      return L.divIcon({
+        className: "",
+        html: `<div style="background:${color};color:#fff;border:2px solid #fff;border-radius:999px;min-width:34px;height:34px;padding:0 6px;display:flex;align-items:center;justify-content:center;font:800 12px 'Plus Jakarta Sans',sans-serif;box-shadow:0 4px 10px rgba(0,0,0,.35)">${esc(numero)}</div>`,
+        iconSize: [34, 34], iconAnchor: [17, 17]
+      });
+    }
+
+    function renderMapaFlota(encuadrar) {
+      const vivos = servicios.filter(s => s.estado === "activo" || s.estado === "asignado")
+        .sort((a, b) => String(a.unidadNumero).localeCompare(String(b.unidadNumero)));
+      document.getElementById("badgeEnServicio").textContent = vivos.filter(s => s.estado === "activo").length;
+      const ahora = Date.now();
+      const colorDe = s => s.estado === "asignado" || !s.ultimaPos ? "#64748b" : (ahora - s.ultimaPos.ms > 60000 ? "#d97706" : "#059669");
+
+      document.getElementById("listaEnServicio").innerHTML = vivos.length ? vivos.map(s => {
+        const p = s.ultimaPos;
+        const estado = s.estado === "asignado" ? "Asignado, esperando inicio" : !p ? "Iniciando…" : (ahora - p.ms > 60000 ? `Sin señal ${haceTxt(ahora - p.ms)}` : `En vivo · ${haceTxt(ahora - p.ms)}`);
+        return `
+          <div class="border border-slate-200 rounded-2xl p-3 bg-[#f8fafa] space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-extrabold text-[#082022]"><span style="display:inline-block;width:9px;height:9px;border-radius:9px;background:${colorDe(s)};margin-right:6px"></span>Unidad #${esc(s.unidadNumero)} · ${esc(s.placa)}</span>
+              <span class="text-[10px] font-bold text-slate-500">${s.puntos || 0} pts</span>
+            </div>
+            <div class="text-[11px] text-slate-600">${esc(s.chofer)} · ${estado}</div>
+            ${s.recojo ? `<div class="text-[11px] text-slate-500">${esc(s.recojo)} → ${esc(s.destino)}</div>` : ""}
+            <div class="flex gap-2 pt-0.5">
+              ${p ? `<button onclick="window.verServicioMapa('${s.id}')" type="button" class="bg-[#082022] text-white font-bold px-2.5 py-1 rounded-lg text-[10px]">Ver en el mapa</button>` : ""}
+              <a href="${enlaceSeguimiento(s.token)}" target="_blank" class="bg-white border border-slate-300 text-[#082022] font-bold px-2.5 py-1 rounded-lg text-[10px]">Enlace del pasajero</a>
+            </div>
+          </div>`;
+      }).join("") : `<p class="text-slate-500">Ninguna unidad en servicio ahora.</p>`;
+
+      const terminados = servicios.filter(s => s.estado === "terminado").sort((a, b) => (b.inicioMs || 0) - (a.inicioMs || 0)).slice(0, 30);
+      document.getElementById("listaHistorialServicios").innerHTML = terminados.length ? terminados.map(s => {
+        const min = s.finMs && s.inicioMs ? Math.max(1, Math.round((s.finMs - s.inicioMs) / 60000)) : null;
+        return `
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-2xl border ${servicioSel === s.id ? "border-[#14504f] bg-[#f2f8f7]" : "border-slate-200 bg-[#f8fafa]"}">
+            <div>
+              <div class="font-extrabold text-[#082022]">Unidad #${esc(s.unidadNumero)} · ${esc(s.chofer)}</div>
+              <div class="text-[11px] text-slate-500">${fechaHora(s.inicioMs)} → ${fechaHora(s.finMs)}${min ? ` · ${min} min` : ""} · ${s.puntos || 0} puntos${s.recojo ? ` · ${esc(s.recojo)} → ${esc(s.destino)}` : ""}</div>
+            </div>
+            <button onclick="window.verServicioMapa('${s.id}')" type="button" class="shrink-0 bg-white border border-slate-300 hover:bg-slate-100 text-[#082022] font-bold px-3 py-1.5 rounded-xl text-[11px]">Ver recorrido</button>
+          </div>`;
+      }).join("") : `<p class="text-slate-500">Todavía no hay servicios terminados.</p>`;
+
+      if (!mapaFlota) return;
+      const vistos = new Set();
+      vivos.filter(s => s.ultimaPos).forEach(s => {
+        vistos.add(s.id);
+        const ll = [s.ultimaPos.lat, s.ultimaPos.lng];
+        const popup = `<b>Unidad #${esc(s.unidadNumero)}</b> · ${esc(s.placa)}<br>${esc(s.chofer)}<br>${haceTxt(ahora - s.ultimaPos.ms)}`;
+        if (!marcadoresFlota[s.id]) marcadoresFlota[s.id] = L.marker(ll, { icon: iconoUnidad(s.unidadNumero, colorDe(s)) }).addTo(mapaFlota).bindPopup(popup);
+        else marcadoresFlota[s.id].setLatLng(ll).setIcon(iconoUnidad(s.unidadNumero, colorDe(s))).setPopupContent(popup);
+      });
+      Object.keys(marcadoresFlota).forEach(id => { if (!vistos.has(id)) { mapaFlota.removeLayer(marcadoresFlota[id]); delete marcadoresFlota[id]; } });
+      if (encuadrar && vistos.size) mapaFlota.fitBounds(L.featureGroup([...vistos].map(id => marcadoresFlota[id])).getBounds().pad(0.3), { maxZoom: 15 });
+    }
+    setInterval(() => renderMapaFlota(false), 10000);
+
+    // Muestra el recorrido de un servicio (en vivo o terminado)
+    window.verServicioMapa = (id) => {
+      iniciarMapaFlota();
+      const s = servicios.find(x => x.id === id);
+      if (!s || !mapaFlota) return;
+      servicioSel = id;
+      if (desuscribirRecorrido) desuscribirRecorrido();
+      document.getElementById("txtRecorridoSel").textContent = `Recorrido en el mapa: Unidad #${s.unidadNumero} (${fechaHora(s.inicioMs)})`;
+      desuscribirRecorrido = onSnapshot(query(collection(db, "servicios", id, "tramos"), orderBy("desdeMs")), (ts) => {
+        const pts = [];
+        ts.forEach(t => (t.data().pts || []).forEach(x => pts.push(x)));
+        pts.sort((a, b) => a.t - b.t);
+        const lls = pts.map(x => [x.la, x.lo]);
+        capaRecorrido.setLatLngs(lls);
+        if (lls.length > 1) mapaFlota.fitBounds(capaRecorrido.getBounds().pad(0.2));
+        else if (s.ultimaPos) mapaFlota.setView([s.ultimaPos.lat, s.ultimaPos.lng], 15);
+      });
+      renderMapaFlota(false);
+      document.getElementById("mapaFlota").scrollIntoView({ behavior: "smooth", block: "center" });
     };
 
     function generarGridQRs() {

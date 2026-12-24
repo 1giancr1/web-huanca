@@ -297,6 +297,15 @@ export function estadoPremio(p, ahora = Date.now()) {
   return p.estado;
 }
 
+// Seguimiento en vivo: token aleatorio difícil de adivinar y enlace para el pasajero
+export function generarTokenSeguimiento() {
+  const a = new Uint8Array(15); crypto.getRandomValues(a);
+  return Array.from(a, b => "abcdefghijkmnpqrstuvwxyz23456789"[b % 32]).join("");
+}
+export function enlaceSeguimiento(token) {
+  return `${location.origin}/seguir?t=${token}${ENTORNO === "pruebas" ? "&env=pruebas" : ""}`;
+}
+
 // Código de ticket corto y difícil de repetir: SH-7K3P9Q
 export function generarTicket(prefijo) {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";

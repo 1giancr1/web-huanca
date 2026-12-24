@@ -186,6 +186,15 @@
         if (recorrido.getLatLngs().length > 1) mapa.fitBounds(recorrido.getBounds(), { padding: [30, 30] });
         return;
       }
+      if (s.estado === "cancelado") {
+        sinViaje("Este servicio fue reasignado", "La central asignó otra unidad para tu viaje. Pide el nuevo enlace por WhatsApp a la central.");
+        return;
+      }
+      if (s.estado === "asignado") {
+        chip("Asignado", "bg-amber-400/20 border border-amber-300/40 text-amber-100");
+        caja("Tu taxi ya fue asignado", `${s.recojo ? `Recojo: ${s.recojo}. ` : ""}El conductor iniciará el viaje en breve; en ese momento lo verás moverse en el mapa.`, "alerta");
+        return;
+      }
       if (!p) {
         chip("Iniciando", "bg-amber-400/20 border border-amber-300/40 text-amber-100");
         caja("El conductor está iniciando el servicio", "En unos segundos verás el taxi en el mapa.", "alerta");

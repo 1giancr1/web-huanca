@@ -6,7 +6,7 @@
 // Datos en Firestore:
 //   servicios/{id}            → unidad, chofer, estado, token del enlace, última posición
 //   servicios/{id}/tramos/{…} → lotes de puntos del recorrido
-import { db, doc, setDoc, updateDoc, addDoc, collection, ENTORNO } from "./firebase-config.js";
+import { db, doc, setDoc, updateDoc, addDoc, collection, query, where, onSnapshot, generarTokenSeguimiento, enlaceSeguimiento as enlaceDe, esc } from "./firebase-config.js";
 
 const enApp = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" && window.Capacitor.isNativePlatform());
 // En la app el portal se carga desde la web: el plugin se toma de Capacitor.Plugins
@@ -52,10 +52,7 @@ let ultimaPos = null, ultimoEnvio = { ms: 0, lat: null, lng: null }, ultimoTramo
 function leer(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
 function guardar(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 function clavePts(id) { return "sh_servicio_pts_" + id; }
-function token() {
-  const a = new Uint8Array(15); crypto.getRandomValues(a);
-  return Array.from(a, b => "abcdefghijkmnpqrstuvwxyz23456789"[b % 32]).join("");
-}
+const token = generarTokenSeguimiento;
 function distancia(a, b) {
   const R = 6371000, r = x => x * Math.PI / 180;
   const dLat = r(b.lat - a.lat), dLng = r(b.lng - a.lng);
@@ -64,9 +61,7 @@ function distancia(a, b) {
 }
 const hora = ms => new Date(ms).toLocaleTimeString("es-PE", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 
-function enlaceSeguimiento() {
-  return `${location.origin}/seguir?t=${srv.token}${ENTORNO === "pruebas" ? "&env=pruebas" : ""}`;
-}
+function enlaceSeguimiento() { return enlaceDe(srv.token); }
 
 // ---------------------------------------------------------------------------
 // Pantalla
@@ -79,6 +74,7 @@ function aviso(texto, tipo = "info") {
 }
 
 function pintar() {
+  pintarAsignados();
   const activo = !!srv && !srv.cerrando;
   ui.iniciar.classList.toggle("hidden", activo || !!(srv && srv.cerrando));
   ui.terminar.classList.toggle("hidden", !activo);
@@ -229,21 +225,28 @@ setInterval(() => { if (srv && !srv.cerrando) enviar(false); else if (srv && srv
 // ---------------------------------------------------------------------------
 // Iniciar / terminar
 // ---------------------------------------------------------------------------
-ui.iniciar.addEventListener("click", async () => {
+// asignado: servicio que creó gerencia al asignar un retorno (ya tiene su enlace); si no, uno nuevo
+async function iniciarServicio(asignado) {
   if (!unidad) return;
   if (!navigator.onLine) { aviso("Necesitas señal para iniciar el servicio. Inténtalo de nuevo en un lugar con cobertura.", "error"); return; }
   ui.iniciar.disabled = true; ui.iniciar.textContent = "Iniciando…";
   try {
-    const ref = doc(collection(db, "servicios"));
-    const nuevo = {
-      id: ref.id, token: token(), unidadId: unidad.id, unidadNumero: unidad.numero, placa: unidad.placa, chofer: unidad.chofer,
-      inicioMs: Date.now(), puntos: 0
-    };
-    await setDoc(ref, {
-      unidadId: nuevo.unidadId, unidadNumero: nuevo.unidadNumero, placa: nuevo.placa, chofer: nuevo.chofer,
-      token: nuevo.token, estado: "activo", inicioMs: nuevo.inicioMs, finMs: null, ultimaPos: null,
-      actualizadoMs: nuevo.inicioMs, puntos: 0, origen: nativo ? "app" : "web"
-    });
+    const ahora = Date.now();
+    let nuevo;
+    if (asignado) {
+      nuevo = { id: asignado.id, token: asignado.token, unidadId: unidad.id, unidadNumero: unidad.numero, placa: unidad.placa, chofer: unidad.chofer, inicioMs: ahora, puntos: 0 };
+      await updateDoc(doc(db, "servicios", asignado.id), {
+        estado: "activo", inicioMs: ahora, actualizadoMs: ahora, chofer: unidad.chofer, placa: unidad.placa, origen: nativo ? "app" : "web"
+      });
+    } else {
+      const ref = doc(collection(db, "servicios"));
+      nuevo = { id: ref.id, token: token(), unidadId: unidad.id, unidadNumero: unidad.numero, placa: unidad.placa, chofer: unidad.chofer, inicioMs: ahora, puntos: 0 };
+      await setDoc(ref, {
+        unidadId: nuevo.unidadId, unidadNumero: nuevo.unidadNumero, placa: nuevo.placa, chofer: nuevo.chofer,
+        token: nuevo.token, estado: "activo", inicioMs: ahora, finMs: null, ultimaPos: null,
+        actualizadoMs: ahora, puntos: 0, origen: nativo ? "app" : "web"
+      });
+    }
     srv = nuevo; pendientes = []; ultimaPos = null; ultimoEnvio = { ms: 0, lat: null, lng: null }; ultimoTramoMs = Date.now(); ultimoOkMs = 0;
     guardar(CLAVE, srv); guardar(clavePts(srv.id), pendientes);
     aviso(nativo ? "Servicio iniciado. Puedes apagar la pantalla: la ubicación se seguirá enviando." : "Servicio iniciado. Deja esta pantalla abierta mientras dure el viaje.", "ok");
@@ -254,7 +257,36 @@ ui.iniciar.addEventListener("click", async () => {
     ui.iniciar.disabled = false; ui.iniciar.textContent = "Iniciar servicio";
     pintar();
   }
-});
+}
+ui.iniciar.addEventListener("click", () => iniciarServicio(null));
+
+// Servicios que la central asignó a esta unidad (retornos), listos para iniciar
+let asignados = [];
+function pintarAsignados() {
+  const caja = $("srvAsignados");
+  if (!caja) return;
+  if (srv || !asignados.length) { caja.innerHTML = ""; caja.classList.add("hidden"); return; }
+  caja.classList.remove("hidden");
+  caja.innerHTML = asignados.map(a => `
+    <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3 space-y-2">
+      <p class="text-[10px] font-bold uppercase tracking-wider text-amber-800">Servicio asignado por la central</p>
+      <p class="text-sm font-extrabold text-[#082022]">${esc(a.recojo || "Recojo")} → ${esc(a.destino || "Destino")}</p>
+      <p class="text-[11px] text-slate-600">${esc(a.horario || "")}${a.pasajero ? " · " + esc(a.pasajero) : ""}${a.notas ? " · " + esc(a.notas) : ""}</p>
+      <button type="button" data-asignado="${a.id}" class="w-full py-2.5 rounded-xl bg-[#082022] hover:bg-[#0e3336] text-white font-bold text-xs">Iniciar este servicio</button>
+    </div>`).join("");
+  caja.querySelectorAll("[data-asignado]").forEach(b => b.addEventListener("click", () => {
+    const a = asignados.find(x => x.id === b.dataset.asignado);
+    if (a) iniciarServicio(a);
+  }));
+}
+function escucharAsignados() {
+  onSnapshot(query(collection(db, "servicios"), where("unidadId", "==", unidad.id)), (snap) => {
+    asignados = [];
+    snap.forEach(d => { const x = d.data(); if (x.estado === "asignado") asignados.push({ id: d.id, ...x }); });
+    asignados.sort((a, b) => (a.creadoMs || 0) - (b.creadoMs || 0));
+    pintarAsignados();
+  });
+}
 
 ui.terminar.addEventListener("click", async () => {
   if (!srv) return;
@@ -314,6 +346,7 @@ document.addEventListener("sh:unidad", (e) => {
   const primera = !unidad;
   unidad = e.detail;
   if (!primera) return;
+  escucharAsignados();
   if (srv && srv.unidadId !== unidad.id) {
     aviso(`Hay un servicio abierto de la Unidad #${srv.unidadNumero}. Ingresa con esa unidad para terminarlo.`, "alerta");
     ui.iniciar.classList.add("hidden");
