@@ -201,8 +201,9 @@
         return;
       }
 
-      const edad = Date.now() - p.ms;
-      const sinSenal = edad > 60000;
+      // Frescura: último reporte del celular (sigue reportando cada 30 s aunque el taxi esté detenido)
+      const edad = Date.now() - Math.max(p.ms || 0, s.actualizadoMs || 0);
+      const sinSenal = edad > 90000;
       if (!marcador) {
         marcador = L.marker([p.lat, p.lng], { icon: iconoTaxi(), zIndexOffset: 1000 }).addTo(mapa);
         mapa.setView([p.lat, p.lng], 15);

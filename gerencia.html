@@ -281,7 +281,7 @@
             <h2 class="text-sm font-extrabold text-[#082022] uppercase tracking-wide">Unidades en servicio</h2>
             <span id="badgeEnServicio" class="text-xs font-extrabold bg-[#082022] text-[#c5b496] px-2.5 py-0.5 rounded-full">0</span>
           </div>
-          <p class="text-[11px] text-slate-500">Verde: enviando en vivo · Ámbar: sin señal hace más de 1 min · Gris: asignado, aún no inicia.</p>
+          <p class="text-[11px] text-slate-500">Verde: enviando en vivo · Ámbar: sin señal hace más de 1,5 min · Gris: asignado, aún no inicia.</p>
           <div id="listaEnServicio" class="space-y-2 text-xs max-h-[400px] overflow-y-auto pr-0.5">
             <p class="text-slate-500">Ninguna unidad en servicio ahora.</p>
           </div>
@@ -1775,12 +1775,14 @@
         .sort((a, b) => String(a.unidadNumero).localeCompare(String(b.unidadNumero)));
       document.getElementById("badgeEnServicio").textContent = vivos.filter(s => s.estado === "activo").length;
       const ahora = Date.now();
-      const colorDe = s => s.estado === "asignado" || !s.ultimaPos ? "#64748b" : (ahora - s.ultimaPos.ms > 60000 ? "#d97706" : "#059669");
+      // Frescura: último reporte del celular (sigue reportando aunque el taxi esté detenido)
+      const edadDe = s => ahora - Math.max((s.ultimaPos && s.ultimaPos.ms) || 0, s.actualizadoMs || 0);
+      const colorDe = s => s.estado === "asignado" || !s.ultimaPos ? "#64748b" : (edadDe(s) > 90000 ? "#d97706" : "#059669");
 
       document.getElementById("listaEnServicio").innerHTML = vivos.length ? vivos.map(s => {
         const p = s.ultimaPos;
         const FASE = { recojo: "yendo al recojo", en_punto: "en el punto de recojo", destino: "llevando al pasajero" };
-        const estado = (s.estado === "asignado" ? "Asignado, esperando inicio" : !p ? "Iniciando…" : (ahora - p.ms > 60000 ? `Sin señal ${haceTxt(ahora - p.ms)}` : `En vivo · ${haceTxt(ahora - p.ms)}`))
+        const estado = (s.estado === "asignado" ? "Asignado, esperando inicio" : !p ? "Iniciando…" : (edadDe(s) > 90000 ? `Sin señal ${haceTxt(edadDe(s))}` : `En vivo · ${haceTxt(edadDe(s))}`))
           + (s.estado === "activo" && FASE[s.fase] ? ` · ${FASE[s.fase]}` : "");
         return `
           <div class="border border-slate-200 rounded-2xl p-3 bg-[#f8fafa] space-y-1.5">
@@ -1815,7 +1817,7 @@
       vivos.filter(s => s.ultimaPos).forEach(s => {
         vistos.add(s.id);
         const ll = [s.ultimaPos.lat, s.ultimaPos.lng];
-        const popup = `<b>Unidad #${esc(s.unidadNumero)}</b> · ${esc(s.placa)}<br>${esc(s.chofer)}<br>${haceTxt(ahora - s.ultimaPos.ms)}`;
+        const popup = `<b>Unidad #${esc(s.unidadNumero)}</b> · ${esc(s.placa)}<br>${esc(s.chofer)}<br>${haceTxt(edadDe(s))}`;
         if (!marcadoresFlota[s.id]) marcadoresFlota[s.id] = L.marker(ll, { icon: iconoUnidad(s.unidadNumero, colorDe(s)) }).addTo(mapaFlota).bindPopup(popup);
         else marcadoresFlota[s.id].setLatLng(ll).setIcon(iconoUnidad(s.unidadNumero, colorDe(s))).setPopupContent(popup);
       });
