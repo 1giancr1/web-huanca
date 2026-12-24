@@ -8,8 +8,15 @@
 //   servicios/{id}/tramos/{…} → lotes de puntos del recorrido
 import { db, doc, setDoc, updateDoc, addDoc, collection, ENTORNO } from "./firebase-config.js";
 
-const nativo = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" && window.Capacitor.isNativePlatform());
-const BG = nativo && window.Capacitor.registerPlugin ? window.Capacitor.registerPlugin("BackgroundGeolocation") : null;
+const enApp = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" && window.Capacitor.isNativePlatform());
+// En la app el portal se carga desde la web: el plugin se toma de Capacitor.Plugins
+// (registerPlugin no existe en ese caso)
+const BG = enApp
+  ? ((window.Capacitor.Plugins && window.Capacitor.Plugins.BackgroundGeolocation) ||
+     (typeof window.Capacitor.registerPlugin === "function" ? window.Capacitor.registerPlugin("BackgroundGeolocation") : null))
+  : null;
+// Solo se considera "nativo" (sigue con la pantalla apagada) si el plugin está disponible
+const nativo = !!BG;
 
 const CLAVE = "sh_servicio_activo";
 const ENVIO_MIN_MS = 10000;    // como mínimo cada 10 s si se movió
