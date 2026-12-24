@@ -39,7 +39,21 @@
     .etiqueta svg { width: 14px; height: 14px; color: #14504f; }
     .paso { background: #fff; border: 1px solid #e3e9e8; border-radius: 1.25rem; padding: 1rem; box-shadow: 0 1px 2px rgba(8,32,34,.04); transition: box-shadow .25s, border-color .25s; }
     .paso:focus-within { border-color: #b9cbc8; box-shadow: 0 10px 24px -14px rgba(8,32,34,.3); }
-    .paso-num { width: 1.65rem; height: 1.65rem; border-radius: 9999px; border: 1.5px solid #14504f; color: #14504f; font-size: .72rem; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .paso-num { width: 1.65rem; height: 1.65rem; border-radius: 9999px; border: 1.5px solid #14504f; color: #14504f; font-size: .72rem; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; transition: background-color .3s, color .3s, transform .3s; }
+    .paso-num.hecho { background: #14504f; color: #fff; animation: latido .45s cubic-bezier(.2,.7,.2,1); }
+    @keyframes latido { 0% { transform: scale(.7); } 60% { transform: scale(1.15); } 100% { transform: scale(1); } }
+
+    /* Pase de abordar */
+    .pase { position: relative; display: flex; max-width: 300px; border-radius: 1.1rem; overflow: hidden;
+      background: linear-gradient(135deg, #082022 0%, #0f3a3b 60%, #14504f 100%); box-shadow: 0 14px 30px -16px rgba(8,32,34,.7);
+      animation: paseEntra .7s cubic-bezier(.2,.7,.2,1) .35s both; }
+    .pase::before { content: ""; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 30%, rgba(255,255,255,.12) 45%, transparent 60%);
+      transform: translateX(-100%); animation: paseBrillo 1.6s ease-out 1s 1 forwards; }
+    .pase-corte { width: 0; border-left: 1.5px dashed rgba(231,220,198,.4); margin: 10px 0; position: relative; }
+    .pase-corte::before, .pase-corte::after { content: ""; position: absolute; left: -9px; width: 16px; height: 16px; border-radius: 50%; background: #f7faf9; }
+    .pase-corte::before { top: -19px; } .pase-corte::after { bottom: -19px; }
+    @keyframes paseEntra { from { opacity: 0; transform: translateY(10px) rotate(-1.5deg); } to { opacity: 1; transform: none; } }
+    @keyframes paseBrillo { to { transform: translateX(100%); } }
     .icono { width: 20px; height: 20px; }
 
     /* Placa estilo peruano */
@@ -364,10 +378,18 @@
         <div>
           <h2 id="txtTituloExitoFactura" class="text-lg font-extrabold text-[#082022]">Solicitud Registrada en Central</h2>
           <p class="text-xs text-slate-600 mt-1">Guarda tu código para revisar el estado de tu factura.</p>
-          <p class="text-[10px] uppercase tracking-[.18em] font-bold text-slate-400 mt-4">Código de seguimiento</p>
-          <div class="mt-1.5 inline-flex items-center gap-2 bg-[#082022] px-4 py-2 rounded-2xl shadow-md">
-            <span id="txtTicketFacturaGenerado" class="text-lg font-extrabold text-[#e7dcc6] tracking-wider">#SH-0000</span>
-            <button id="btnCopiarTicket" type="button" class="text-[10px] font-bold text-white bg-white/15 hover:bg-white/25 px-2 py-1 rounded-lg">
+        </div>
+
+        <!-- Pase de abordar con el código de seguimiento -->
+        <div class="pase mx-auto text-left">
+          <div class="flex-1 px-4 py-3">
+            <p class="text-[9px] uppercase tracking-[.2em] font-bold text-[#c5b496]">Pase · Código de seguimiento</p>
+            <span id="txtTicketFacturaGenerado" class="block text-xl font-extrabold text-white tracking-wider mt-0.5">#SH-0000</span>
+            <p class="text-[10px] text-white/55 mt-0.5">Señor de Huanca · Espinar</p>
+          </div>
+          <div class="pase-corte"></div>
+          <div class="px-3 flex items-center">
+            <button id="btnCopiarTicket" type="button" class="text-[10px] font-bold text-[#082022] bg-[#e7dcc6] hover:bg-white px-2.5 py-1.5 rounded-lg transition">
               Copiar
             </button>
           </div>
@@ -546,7 +568,7 @@
         </button>
       </div>
 
-      <div id="resultadosConsultaBox" class="space-y-2.5 pt-1">
+      <div id="resultadosConsultaBox" data-animar-lista="siempre" class="space-y-2.5 pt-1">
         <div class="text-center py-5 space-y-2">
           <div class="w-12 h-12 mx-auto rounded-2xl bg-white border border-slate-200 text-slate-400 flex items-center justify-center"><svg class="w-6 h-6"><use href="#i-recibo"/></svg></div>
           <p class="text-[11px] text-slate-500">Aquí verás tus facturas y en qué etapa se encuentran.</p>
@@ -1318,6 +1340,17 @@
         const n = [empresaOk, contactoOk, viajeOk, pagoOk].filter(Boolean).length;
         $("barraProgresoFactura").style.width = (n * 25) + "%";
         $("txtProgresoFactura").textContent = n === 4 ? "Listo para enviar" : `${n} de 4`;
+        // Cada paso completo muestra un check en su número
+        const nums = document.querySelectorAll("#formFacturaBody .paso .paso-num");
+        [empresaOk, contactoOk, viajeOk, pagoOk].forEach((ok, i) => {
+          const el = nums[i];
+          if (!el) return;
+          if (!el.dataset.n) el.dataset.n = el.textContent.trim();
+          if (ok !== el.classList.contains("hecho")) {
+            el.classList.toggle("hecho", ok);
+            el.textContent = ok ? "✓" : el.dataset.n;
+          }
+        });
       }
       const form = $("formFacturaBody");
       ["input", "change"].forEach(ev => form.addEventListener(ev, progreso));
@@ -1342,5 +1375,6 @@
   </script>
 
   <script src="./encabezado.js"></script>
+  <script src="./interacciones.js"></script>
 </body>
 </html>

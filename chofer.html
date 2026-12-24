@@ -201,12 +201,12 @@
             <div class="grid grid-cols-2 gap-3">
               <div>
                 <span id="lblDeudaTitulo" class="text-[11px] text-slate-500 block">Saldo pendiente a pagar</span>
-                <span id="lblDeuda" class="text-2xl font-extrabold text-[#082022]">S/ 0.00</span>
+                <span id="lblDeuda" data-contar class="text-2xl font-extrabold text-[#082022]">S/ 0.00</span>
                 <span id="lblPlazoDeuda" class="hidden text-[10px] font-bold block"></span>
               </div>
               <div class="text-right">
                 <span class="text-[11px] text-slate-500 block">Margen antes de bloqueo</span>
-                <span id="lblMargen" class="text-lg font-extrabold text-emerald-700">S/ 100.00</span>
+                <span id="lblMargen" data-contar class="text-lg font-extrabold text-emerald-700">S/ 100.00</span>
               </div>
             </div>
 
@@ -230,7 +230,7 @@
               </div>
               <div class="bg-white border border-slate-200/80 rounded-xl p-2.5">
                 <span class="text-slate-500 block text-[10px]">Facturado en tu unidad</span>
-                <span id="lblTotalFacturadoUnidad" class="font-extrabold text-[#082022]">S/ 0.00</span>
+                <span id="lblTotalFacturadoUnidad" data-contar class="font-extrabold text-[#082022]">S/ 0.00</span>
               </div>
             </div>
 
@@ -316,7 +316,7 @@
           </div>
 
           <!-- Lista de solicitudes de la unidad -->
-          <div id="misViajesLista" class="space-y-2.5 text-xs text-slate-500 max-h-96 overflow-y-auto pr-0.5">
+          <div id="misViajesLista" data-animar-lista="inicio" class="space-y-2.5 text-xs text-slate-500 max-h-96 overflow-y-auto pr-0.5">
             <p class="text-center py-4">Aún no hay solicitudes de factura registradas en esta unidad.</p>
           </div>
         </div>
@@ -490,7 +490,7 @@
           </div>
           <div class="space-y-1">
             <div class="flex justify-between items-end">
-              <span id="lblMetaAvance" class="text-2xl font-extrabold text-[#082022]">S/ 0.00</span>
+              <span id="lblMetaAvance" data-contar class="text-2xl font-extrabold text-[#082022]">S/ 0.00</span>
               <span id="lblMetaObjetivo" class="text-xs font-bold text-slate-500">de S/ 0.00</span>
             </div>
             <div class="w-full h-3 bg-slate-200 rounded-full overflow-hidden">
@@ -512,7 +512,7 @@
           </div>
           <div id="boxGanadorAnterior" class="hidden bg-amber-50 border border-amber-200 rounded-2xl px-3.5 py-2.5 text-[11px] text-amber-900"></div>
           <div id="miPosicionRanking" class="hidden bg-[#082022] text-white rounded-2xl px-3.5 py-2.5 text-xs font-bold"></div>
-          <div id="listaRanking" class="space-y-1.5 text-xs text-slate-500">
+          <div id="listaRanking" data-animar-lista="inicio" class="space-y-1.5 text-xs text-slate-500">
             <p class="text-center py-3">El ranking se actualiza cuando gerencia emite facturas y aprueba comprobantes.</p>
           </div>
         </div>
@@ -2107,5 +2107,6 @@
     })();
   </script>
   <script src="./encabezado.js"></script>
+  <script src="./interacciones.js"></script>
 </body>
 </html>
