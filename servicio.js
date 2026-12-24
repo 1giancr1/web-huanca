@@ -211,6 +211,7 @@ async function enviar(forzar) {
       ultimoEnvio = { ms: ahora, lat: ultimaPos.lat, lng: ultimaPos.lng };
     }
     ultimoOkMs = ahora;
+    if (/Retomando|Sin conexión|Sin señal|Señal recuperada/.test(ui.msg.textContent)) aviso("");
   } catch (e) {
     aviso("Sin conexión con la central: la ubicación se guarda y se enviará al volver la señal.", "alerta");
   } finally {
