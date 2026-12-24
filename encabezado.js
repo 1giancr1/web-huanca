@@ -47,8 +47,8 @@
     </defs>
 
     <!-- Cielo: luna y estrellas -->
-    <circle cx="368" cy="30" r="34" fill="url(#gLuna)"/>
-    <circle cx="368" cy="30" r="9" fill="#efe4cc" opacity=".85"/>
+    <circle cx="364" cy="40" r="26" fill="url(#gLuna)"/>
+    <circle cx="364" cy="40" r="8" fill="#efe4cc" opacity=".85"/>
     <circle class="estrella" cx="40" cy="22" r=".9" fill="#fff"/>
     <circle class="estrella" cx="120" cy="12" r=".7" fill="#fff" style="animation-delay:1.2s"/>
     <circle class="estrella" cx="215" cy="26" r=".8" fill="#fff" style="animation-delay:2.1s"/>
