@@ -6,7 +6,8 @@
 // Datos en Firestore:
 //   servicios/{id}            → unidad, chofer, estado, token del enlace, última posición
 //   servicios/{id}/tramos/{…} → lotes de puntos del recorrido
-import { db, doc, setDoc, updateDoc, addDoc, collection, query, where, onSnapshot, generarTokenSeguimiento, enlaceSeguimiento as enlaceDe, esc } from "./firebase-config.js";
+import { db, doc, setDoc, updateDoc, addDoc, collection, query, where, onSnapshot, generarTokenSeguimiento, enlaceSeguimiento as enlaceDe, esc, avisarWhatsapp } from "./firebase-config.js";
+import { ubicarLugar, calcularRuta, avance, tramoRestante, instruccion, textoDist, textoMin, rumboEntre } from "./rutas.js";
 
 const enApp = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" && window.Capacitor.isNativePlatform());
 // En la app el portal se carga desde la web: el plugin se toma de Capacitor.Plugins
@@ -110,59 +111,325 @@ function pintar() {
 }
 
 // ---------------------------------------------------------------------------
-// Navegación: mapa del chofer y pasos del viaje asignado
-//   recojo   → ir a recoger al pasajero
-//   en_punto → llegó al punto, esperando al pasajero
-//   destino  → llevar al pasajero a su destino
-// La navegación paso a paso se abre en Google Maps o Waze (gratis).
+// Navegación dentro de la app (sin abrir Google Maps ni Waze)
+//   recojo   → ruta marcada hasta el pasajero; se recalcula si el chofer se sale del camino
+//   en_punto → llegó (se marca solo al estar muy cerca) y el pasajero recibe un WhatsApp
+//   destino  → ruta marcada hasta el destino del pasajero
+// La ruta también se guarda en servicios/{id}/ruta/actual para que el pasajero la vea.
 // ---------------------------------------------------------------------------
-const CERCA_M = 120;
-let mapa = null, mTaxi = null, mObjetivo = null, lineaObjetivo = null, faseDibujada = null, avisoCercaDado = false;
+const LLEGADA_M = 45;          // a esta distancia del punto exacto se marca "llegué" solo
+const LLEGADA_APROX_M = 80;    // si el punto es un lugar de referencia (plaza, terminal…)
+const RECALCULO_MIN_MS = 15000;
+let ruta = null, av = null, calculando = false, ultimoCalculoMs = 0, fueraN = 0, cercaN = 0, errorRuta = "", ajustarVista = false;
+let mapa = null, mTaxi = null;                                  // mini mapa (servicio sin viaje asignado)
+let navAbierta = false, navMapa = null, navTaxi = null, navDestino = null, navLinea = null, navBorde = null, navRecta = null;
+let navSeguir = true, panelDibujado = null, tarjetaDibujada = null;
 
-function lugarBusqueda(texto) {
-  const t = String(texto || "").trim();
-  return /cusco|arequipa|aeropuerto/i.test(t) ? `${t}, Perú` : `${t}, Espinar, Cusco, Perú`;
-}
-function linkGoogle(texto, pos) {
-  const dest = pos ? `${pos.lat},${pos.lng}` : encodeURIComponent(lugarBusqueda(texto));
-  return `https://www.google.com/maps/dir/?api=1&destination=${dest}&travelmode=driving&dir_action=navigate`;
-}
-function linkWaze(texto, pos) {
-  return pos ? `https://waze.com/ul?ll=${pos.lat},${pos.lng}&navigate=yes` : `https://waze.com/ul?q=${encodeURIComponent(lugarBusqueda(texto))}&navigate=yes`;
+function conViaje() { return !!srv && !srv.cerrando && !!(srv.recojo || srv.destino); }
+function objetivo() {
+  if (!conViaje()) return null;
+  if (srv.fase === "destino") return { texto: srv.destino, pos: srv.destinoPos || null, campo: "destinoPos" };
+  if (srv.fase === "recojo") return { texto: srv.recojo, pos: srv.recojoPos || null, campo: "recojoPos" };
+  return null;
 }
 function telefono(c) { const d = String(c || "").replace(/\D/g, ""); return d.length === 9 ? "51" + d : d; }
+function linkGoogle(texto, pos) {
+  const t = String(texto || "").trim();
+  const dest = pos ? `${pos.lat},${pos.lng}` : encodeURIComponent(/cusco|arequipa|aeropuerto/i.test(t) ? `${t}, Perú` : `${t}, Espinar, Cusco, Perú`);
+  return `https://www.google.com/maps/dir/?api=1&destination=${dest}&travelmode=driving&dir_action=navigate`;
+}
+const nombrePasajero = () => srv && srv.pasajero ? srv.pasajero.split("(")[0].trim() : "";
+
+// Punto del recojo o destino: el exacto (si el pasajero compartió su ubicación) o el lugar buscado en el mapa
+async function ubicarObjetivo(o) {
+  if (o.pos) return o.pos;
+  if (srv["sinPunto_" + o.campo]) return null;
+  const p = await ubicarLugar(o.texto);
+  if (!srv) return null;
+  if (!p) { srv["sinPunto_" + o.campo] = true; guardar(CLAVE, srv); return null; }
+  srv[o.campo] = p; guardar(CLAVE, srv);
+  updateDoc(doc(db, "servicios", srv.id), { [o.campo]: p }).catch(() => {});
+  return p;
+}
+
+async function asegurarRuta(forzar = false) {
+  const o = objetivo();
+  if (!o || !ultimaPos || calculando || !navigator.onLine) return;
+  if (ruta && ruta.fase === srv.fase && !forzar) return;
+  if (Date.now() - ultimoCalculoMs < (forzar ? RECALCULO_MIN_MS : 5000)) return;
+  calculando = true; ultimoCalculoMs = Date.now();
+  const fase = srv.fase, id = srv.id;
+  pintar();
+  try {
+    const hasta = await ubicarObjetivo(o);
+    if (!hasta) { errorRuta = "sinpunto"; return; }
+    const r = await calcularRuta(ultimaPos, hasta);
+    if (!srv || srv.id !== id || srv.fase !== fase) return;
+    const nueva = !ruta || ruta.fase !== fase;
+    ruta = { ...r, fase }; av = avance(ruta, ultimaPos); fueraN = 0; errorRuta = "";
+    if (nueva) { ajustarVista = true; navSeguir = true; }
+    setDoc(doc(db, "servicios", id, "ruta", "actual"), {
+      fase, poly: r.poly, distM: r.distM, durS: r.durS, hasta: { lat: hasta.lat, lng: hasta.lng, aprox: !!hasta.aprox }, ms: Date.now()
+    }).catch(() => {});
+  } catch (e) {
+    errorRuta = "sinruta";
+  } finally {
+    calculando = false;
+    pintar();
+  }
+}
+
+// Se llama con cada posición nueva del GPS
+function navegar() {
+  const o = objetivo();
+  if (!o || !ultimaPos) return;
+  if (!ruta || ruta.fase !== srv.fase) asegurarRuta();
+  else {
+    av = avance(ruta, ultimaPos, av ? av.idx : null);
+    const tolerancia = Math.max(45, Math.min(ultimaPos.acc || 0, 100));
+    if (av && av.fueraM > tolerancia) { if (++fueraN >= 2) asegurarRuta(true); }
+    else fueraN = 0;
+  }
+  // Llegada automática al punto de recojo
+  if (srv.fase === "recojo" && o.pos && !srv.llegadaAuto) {
+    const d = distancia(ultimaPos, o.pos);
+    const limite = o.pos.aprox ? LLEGADA_APROX_M : LLEGADA_M;
+    if (d <= limite && (ultimaPos.acc == null || ultimaPos.acc <= 80)) cercaN++; else cercaN = 0;
+    if (cercaN >= 2) { srv.llegadaAuto = true; llegue(); }
+  }
+}
 
 async function cambiarFase(fase) {
   if (!srv) return;
-  srv.fase = fase; avisoCercaDado = false;
+  srv.fase = fase;
+  ruta = null; av = null; fueraN = 0; cercaN = 0; ultimoCalculoMs = 0; errorRuta = "";
   guardar(CLAVE, srv);
   pintar();
-  try { await updateDoc(doc(db, "servicios", srv.id), { fase, faseMs: Date.now() }); }
+  const id = srv.id;
+  if (fase === "en_punto") setDoc(doc(db, "servicios", id, "ruta", "actual"), { fase, poly: "", ms: Date.now() }).catch(() => {});
+  try { await updateDoc(doc(db, "servicios", id), { fase, faseMs: Date.now() }); }
   catch (e) { /* se vuelve a enviar junto con la próxima posición */ }
+  if (fase === "destino") { abrirNav(); asegurarRuta(); }
 }
 
+async function llegue() {
+  await cambiarFase("en_punto");
+  if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+  avisarPasajero("llego", "waLlego");
+}
+
+// WhatsApp automático al pasajero (aceptado / llegó). Si no se puede, queda el botón manual.
+async function avisarPasajero(evento, campo) {
+  if (!srv || !srv.pasajeroContacto || srv[campo] === "ok" || srv[campo] === "enviando") return;
+  const id = srv.id;
+  srv[campo] = "enviando"; guardar(CLAVE, srv); pintar();
+  const r = await avisarWhatsapp(evento, id);
+  if (!srv || srv.id !== id) return;
+  srv[campo] = r.ok ? "ok" : "fallo"; guardar(CLAVE, srv); pintar();
+}
+
+// ---------------------------------------------------------------------------
+// Pantalla de navegación (ocupa toda la pantalla)
+// ---------------------------------------------------------------------------
+function crearNav() {
+  if ($("navPantalla")) return;
+  const el = document.createElement("div");
+  el.id = "navPantalla";
+  el.className = "hidden fixed inset-0 z-[5000] flex flex-col bg-[#eef2f1]";
+  el.innerHTML = `
+    <div class="bg-[#082022] text-white px-4 pb-3 flex items-center gap-3 shadow-lg relative z-[700]" style="padding-top:calc(env(safe-area-inset-top,0px) + 12px)">
+      <div id="navFlecha" class="w-14 h-14 rounded-2xl bg-[#14504f] text-[#e7dcc6] text-3xl font-black flex items-center justify-center shrink-0">↑</div>
+      <div class="min-w-0 flex-1">
+        <p id="navDistPaso" class="text-2xl font-extrabold leading-none">—</p>
+        <p id="navTexto" class="text-sm font-semibold text-white/85 mt-1 leading-snug">Calculando la ruta…</p>
+      </div>
+    </div>
+    <div class="relative flex-1 min-h-0">
+      <div id="navMapa" class="absolute inset-0 z-0"></div>
+      <button id="navCentrar" type="button" class="hidden absolute right-3 bottom-7 z-[500] bg-white text-[#082022] text-xs font-bold px-3.5 py-2.5 rounded-xl shadow-md border border-slate-200">Centrar</button>
+    </div>
+    <div id="navPanel" class="bg-white rounded-t-3xl -mt-4 relative z-[600] px-4 pt-3 space-y-2.5 shadow-[0_-10px_30px_-12px_rgba(8,32,34,.35)]" style="padding-bottom:calc(env(safe-area-inset-bottom,0px) + 30px)"></div>`;
+  document.body.appendChild(el);
+  $("navCentrar").addEventListener("click", () => {
+    navSeguir = true; $("navCentrar").classList.add("hidden");
+    if (ultimaPos && navMapa) navMapa.setView([ultimaPos.lat, ultimaPos.lng], Math.max(navMapa.getZoom(), 16));
+  });
+}
+
+function abrirNav() {
+  if (!conViaje()) return;
+  crearNav();
+  navAbierta = true;
+  $("navPantalla").classList.remove("hidden");
+  document.body.style.overflow = "hidden";
+  if (!navMapa && typeof L !== "undefined") {
+    navMapa = L.map("navMapa", { zoomControl: false, attributionControl: true }).setView(ultimaPos ? [ultimaPos.lat, ultimaPos.lng] : [-14.7924, -71.4127], 16);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(navMapa);
+    navMapa.on("dragstart", () => { navSeguir = false; $("navCentrar").classList.remove("hidden"); });
+  }
+  setTimeout(() => { if (navMapa) { navMapa.invalidateSize(); ajustarVista = true; actualizarNav(); } }, 80);
+  panelDibujado = null;
+  actualizarNav();
+}
+function cerrarNav() {
+  navAbierta = false;
+  const el = $("navPantalla");
+  if (el) el.classList.add("hidden");
+  document.body.style.overflow = "";
+}
+function limpiarNav() {
+  cerrarNav();
+  [navTaxi, navDestino, navLinea, navBorde, navRecta].forEach(c => { if (c && navMapa) navMapa.removeLayer(c); });
+  navTaxi = navDestino = navLinea = navBorde = navRecta = null;
+  ruta = null; av = null; errorRuta = ""; panelDibujado = null; tarjetaDibujada = null;
+}
+
+const svgFlechaTaxi = `<svg viewBox="0 0 40 40" width="40" height="40" style="transition:transform .6s ease"><circle cx="20" cy="20" r="17" fill="#2563eb" fill-opacity=".18"/><path d="M20 6 L30 31 L20 25 L10 31 Z" fill="#facc15" stroke="#082022" stroke-width="2" stroke-linejoin="round"/></svg>`;
+
+function actualizarNav() {
+  if (!navAbierta || !navMapa || !srv) return;
+  const o = objetivo();
+
+  // Taxi
+  if (ultimaPos) {
+    const ll = [ultimaPos.lat, ultimaPos.lng];
+    if (!navTaxi) navTaxi = L.marker(ll, { icon: L.divIcon({ className: "", html: svgFlechaTaxi, iconSize: [40, 40], iconAnchor: [20, 20] }), zIndexOffset: 1000 }).addTo(navMapa);
+    else navTaxi.setLatLng(ll);
+    const svg = navTaxi.getElement()?.querySelector("svg");
+    if (svg && ultimaPos.rumbo != null) svg.style.transform = `rotate(${ultimaPos.rumbo}deg)`;
+  }
+  // Punto de recojo o destino
+  const punto = o && (o.pos || (ruta && ruta.hasta));
+  if (punto) {
+    const color = srv.fase === "destino" ? "#e11d48" : "#059669";
+    const html = `<div style="width:22px;height:22px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:${color};border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35)"></div>`;
+    if (!navDestino) navDestino = L.marker([punto.lat, punto.lng], { icon: L.divIcon({ className: "", html, iconSize: [22, 22], iconAnchor: [11, 22] }) }).addTo(navMapa);
+    else { navDestino.setLatLng([punto.lat, punto.lng]); navDestino.setIcon(L.divIcon({ className: "", html, iconSize: [22, 22], iconAnchor: [11, 22] })); }
+  } else if (navDestino) { navMapa.removeLayer(navDestino); navDestino = null; }
+
+  // Camino marcado (solo lo que falta)
+  const tramo = ruta && o ? tramoRestante(ruta, av) : [];
+  if (tramo.length > 1) {
+    if (!navBorde) navBorde = L.polyline(tramo, { color: "#fff", weight: 10, opacity: .9, lineJoin: "round" }).addTo(navMapa);
+    else navBorde.setLatLngs(tramo);
+    if (!navLinea) navLinea = L.polyline(tramo, { color: "#2563eb", weight: 6, opacity: .95, lineJoin: "round" }).addTo(navMapa);
+    else navLinea.setLatLngs(tramo);
+  } else {
+    if (navLinea) { navMapa.removeLayer(navLinea); navLinea = null; }
+    if (navBorde) { navMapa.removeLayer(navBorde); navBorde = null; }
+  }
+  // Sin ruta por carretera: línea recta de referencia
+  const recta = !ruta && punto && ultimaPos && errorRuta ? [[ultimaPos.lat, ultimaPos.lng], [punto.lat, punto.lng]] : null;
+  if (recta) { if (!navRecta) navRecta = L.polyline(recta, { color: "#d97706", weight: 4, dashArray: "8 10" }).addTo(navMapa); else navRecta.setLatLngs(recta); }
+  else if (navRecta) { navMapa.removeLayer(navRecta); navRecta = null; }
+
+  // Vista: primero toda la ruta, luego sigue al taxi
+  if (ajustarVista && ultimaPos && (tramo.length > 1 || recta)) {
+    ajustarVista = false;
+    const b = L.latLngBounds(tramo.length > 1 ? tramo : recta).extend([ultimaPos.lat, ultimaPos.lng]);
+    navMapa.fitBounds(b, { padding: [40, 40], maxZoom: 17 });
+    navSeguir = false;
+    setTimeout(() => { if (navAbierta && $("navCentrar").classList.contains("hidden")) { navSeguir = true; actualizarNav(); } }, 3500);
+  } else if (navSeguir && ultimaPos) {
+    navMapa.setView([ultimaPos.lat, ultimaPos.lng], Math.max(navMapa.getZoom(), 16), { animate: true });
+  }
+
+  // Indicación del próximo giro
+  let flecha = "↑", dist = "—", texto = "Calculando la ruta…";
+  if (srv.fase === "en_punto") { flecha = "◉"; dist = "Llegaste"; texto = `Espera al pasajero en ${srv.recojo || "el punto de recojo"}`; }
+  else if (!ultimaPos) { texto = "Buscando señal GPS…"; }
+  else if (ruta && av) {
+    const ins = instruccion(av.siguiente && av.siguiente.tipo !== "arrive" ? av.siguiente : null, o ? o.texto : "");
+    flecha = ins.flecha; texto = ins.texto; dist = av.distSiguiente < 15 ? "Ahora" : textoDist(av.distSiguiente);
+    if (calculando) texto = "Recalculando la ruta…";
+  } else if (errorRuta === "sinpunto") {
+    flecha = "?"; texto = `No encontramos «${o ? o.texto : ""}» en el mapa`; dist = "Sin ruta";
+  } else if (errorRuta === "sinruta" && punto) {
+    flecha = "↗"; texto = navigator.onLine ? "No se pudo calcular el camino: sigue la línea naranja" : "Sin señal: sigue la línea naranja"; dist = textoDist(distancia(ultimaPos, punto));
+  }
+  $("navFlecha").textContent = flecha; $("navDistPaso").textContent = dist; $("navTexto").textContent = texto;
+
+  pintarPanelNav(o, punto);
+}
+
+function resumenRuta() {
+  if (!ruta || !av) return "";
+  const llega = new Date(Date.now() + av.faltaS * 1000).toLocaleTimeString("es-PE", { hour: "2-digit", minute: "2-digit" });
+  return `${textoDist(av.faltaM)} · ${textoMin(av.faltaS)} · llegas ${llega}`;
+}
+
+function pintarPanelNav(o, punto) {
+  const panel = $("navPanel");
+  if (!panel) return;
+  const clave = `${srv.fase}|${srv.waLlego || ""}|${errorRuta}|${!!ruta}`;
+  if (clave !== panelDibujado) {
+    panelDibujado = clave;
+    const pasoN = { recojo: 1, en_punto: 2, destino: 3 }[srv.fase] || 1;
+    const etiqueta = { recojo: "Ve a recoger al pasajero", en_punto: "Espera al pasajero", destino: "Lleva al pasajero a su destino" }[srv.fase] || "";
+    const cab = `
+      <div class="flex items-center justify-between gap-2">
+        <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Paso ${pasoN} de 3 · ${etiqueta}</p>
+        <button type="button" data-nav="minimizar" class="text-[11px] font-bold text-[#14504f] px-2 py-1 rounded-lg bg-[#f2f8f7] border border-slate-200">Minimizar</button>
+      </div>`;
+    const respaldo = errorRuta === "sinpunto" && o
+      ? `<p class="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">No encontramos este lugar en el mapa. Pide al pasajero que te comparta su ubicación por WhatsApp, o <a class="underline font-bold" target="_blank" href="${linkGoogle(o.texto, null)}">búscalo en Google Maps</a>.</p>` : "";
+    let cuerpo = "";
+    if (srv.fase === "recojo") {
+      cuerpo = `
+        <p class="text-base font-extrabold text-[#082022] leading-tight">${esc(srv.recojo)}</p>
+        <p id="navResumen" class="text-xs font-semibold text-slate-600"></p>
+        ${nombrePasajero() ? `<p class="text-[11px] text-slate-500">Pasajero: ${esc(nombrePasajero())}</p>` : ""}
+        ${respaldo}
+        <button type="button" data-nav="llegue" class="w-full py-3 rounded-xl bg-white border border-slate-300 text-[#082022] font-bold text-sm">Ya llegué al punto de recojo</button>
+        <p class="text-[10px] text-slate-500 text-center">Al llegar se marca solo y el pasajero recibe un WhatsApp.</p>`;
+    } else if (srv.fase === "en_punto") {
+      const msg = `Hola${nombrePasajero() ? " " + nombrePasajero() : ""}, soy ${srv.chofer} de Señor de Huanca. Ya llegué al punto de recojo (${srv.recojo}). Unidad #${srv.unidadNumero}, placa ${srv.placa}.`;
+      const wa = srv.waLlego === "ok"
+        ? `<p class="text-[11px] font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2">✓ Le avisamos al pasajero por WhatsApp que llegaste.</p>`
+        : srv.waLlego === "enviando"
+          ? `<p class="text-[11px] font-semibold text-sky-800 bg-sky-50 border border-sky-200 rounded-xl px-3 py-2">Avisando al pasajero por WhatsApp…</p>`
+          : srv.pasajeroContacto
+            ? `<a href="https://wa.me/${telefono(srv.pasajeroContacto)}?text=${encodeURIComponent(msg)}" target="_blank" class="block text-center py-3 rounded-xl bg-[#1fa855] text-white font-bold text-sm">Avisar al pasajero por WhatsApp</a>`
+            : "";
+      cuerpo = `
+        <p class="text-base font-extrabold text-emerald-700 leading-tight">Llegaste al punto de recojo</p>
+        <p class="text-xs text-slate-600">${esc(srv.recojo)}${nombrePasajero() ? " · " + esc(nombrePasajero()) : ""}</p>
+        ${wa}
+        <button type="button" data-fase="destino" class="w-full py-3.5 rounded-xl bg-[#082022] text-white font-bold text-sm">Pasajero a bordo · ir al destino</button>
+        <button type="button" data-fase="recojo" class="w-full py-1 text-[10px] font-semibold text-slate-500 underline">Volver al paso anterior</button>`;
+    } else {
+      cuerpo = `
+        <p class="text-base font-extrabold text-[#082022] leading-tight">${esc(srv.destino)}</p>
+        <p id="navResumen" class="text-xs font-semibold text-slate-600"></p>
+        ${respaldo}
+        <button type="button" data-nav="terminar" class="w-full py-3 rounded-xl bg-rose-600 text-white font-bold text-sm">Llegamos · terminar servicio</button>`;
+    }
+    panel.innerHTML = cab + cuerpo;
+    panel.querySelectorAll("[data-fase]").forEach(b => b.addEventListener("click", () => cambiarFase(b.dataset.fase)));
+    panel.querySelectorAll("[data-nav]").forEach(b => b.addEventListener("click", () => {
+      const a = b.dataset.nav;
+      if (a === "minimizar") cerrarNav();
+      else if (a === "llegue") { srv.llegadaAuto = true; llegue(); }
+      else if (a === "terminar") ui.terminar.click();
+    }));
+  }
+  const r = $("navResumen");
+  if (r) r.textContent = ruta && av ? resumenRuta() : calculando ? "Calculando la ruta…" : (punto && ultimaPos ? `A ${textoDist(distancia(ultimaPos, punto))} en línea recta` : "");
+}
+
+// Tarjeta del portal: resumen del paso y botón para volver a la navegación
 function pintarNavegacion() {
   const caja = $("srvNav"), cajaMapa = $("srvMapaBox");
   if (!caja || !cajaMapa) return;
   const activo = !!srv && !srv.cerrando;
-  cajaMapa.classList.toggle("hidden", !activo);
-  if (!activo) { caja.classList.add("hidden"); caja.innerHTML = ""; faseDibujada = null; return; }
-
-  const conViaje = !!(srv.recojo || srv.destino);
-  const objetivo = !conViaje ? null : srv.fase === "destino" ? { texto: srv.destino, pos: srv.destinoPos || null } : { texto: srv.recojo, pos: srv.recojoPos || null };
-  const dist = objetivo && objetivo.pos && ultimaPos ? distancia(ultimaPos, objetivo.pos) : null;
-  const cerca = dist !== null && dist <= CERCA_M;
-
-  // El mapa siempre que haya servicio activo
-  actualizarMapa(objetivo);
-
-  if (!conViaje) { caja.classList.add("hidden"); caja.innerHTML = ""; return; }
+  const viaje = conViaje();
+  cajaMapa.classList.toggle("hidden", !activo || viaje);
+  if (activo && !viaje) actualizarMapa();
+  if (!viaje) { caja.classList.add("hidden"); caja.innerHTML = ""; tarjetaDibujada = null; if (navAbierta) cerrarNav(); return; }
   caja.classList.remove("hidden");
 
-  // Se redibujan los botones solo al cambiar de paso (o al llegar cerca) para que no parpadeen
-  const clave = `${srv.fase}|${cerca}`;
-  if (clave !== faseDibujada) {
-    faseDibujada = clave;
+  if (tarjetaDibujada !== srv.fase) {
+    tarjetaDibujada = srv.fase;
     const pasos = ["recojo", "en_punto", "destino"];
     const idx = Math.max(0, pasos.indexOf(srv.fase));
     const barra = ["Recoger", "Llegué", "Destino"].map((t, i) => `
@@ -170,52 +437,23 @@ function pintarNavegacion() {
         <div class="mx-auto w-6 h-6 rounded-full text-[10px] font-extrabold flex items-center justify-center ${i < idx ? "bg-emerald-500 text-white" : i === idx ? "bg-[#082022] text-[#c5b496]" : "bg-slate-200 text-slate-400"}">${i < idx ? "✓" : i + 1}</div>
         <div class="text-[9px] font-bold mt-0.5 ${i <= idx ? "text-[#082022]" : "text-slate-400"}">${t}</div>
       </div>`).join(`<div class="flex-1 h-0.5 bg-slate-200 mt-3 -mx-4"></div>`);
-    let cuerpo = "";
-    if (srv.fase === "recojo") {
-      cuerpo = `
-        <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Paso 1 · Ve a recoger al pasajero</p>
-        <p class="text-sm font-extrabold text-[#082022]">${esc(srv.recojo)}</p>
+    const lugar = srv.fase === "destino" ? srv.destino : srv.recojo;
+    caja.innerHTML = `
+      <div class="bg-[#f6f9f8] border border-slate-200 rounded-2xl p-3 space-y-2.5">
+        <div class="flex items-start px-1">${barra}</div>
+        <p class="text-sm font-extrabold text-[#082022]">${esc(lugar)}</p>
         <p id="srvNavDist" class="text-[11px] text-slate-600"></p>
-        ${cerca ? `<p class="text-[11px] font-bold text-emerald-700">Ya estás cerca del punto de recojo.</p>` : ""}
-        <div class="grid grid-cols-2 gap-2">
-          <a href="${linkGoogle(srv.recojo, srv.recojoPos)}" target="_blank" class="text-center py-2.5 rounded-xl bg-[#082022] text-white font-bold text-[11px]">Ir con Google Maps</a>
-          <a href="${linkWaze(srv.recojo, srv.recojoPos)}" target="_blank" class="text-center py-2.5 rounded-xl bg-[#33ccff] text-[#082022] font-bold text-[11px]">Ir con Waze</a>
-        </div>
-        <button type="button" data-fase="en_punto" class="w-full py-2.5 rounded-xl ${cerca ? "bg-emerald-600 text-white" : "bg-white border border-slate-300 text-[#082022]"} font-bold text-xs">Llegué al punto de recojo</button>`;
-    } else if (srv.fase === "en_punto") {
-      const msg = `Hola${srv.pasajero ? " " + srv.pasajero.split("(")[0].trim() : ""}, soy ${srv.chofer} de Señor de Huanca. Ya llegué al punto de recojo (${srv.recojo}). Unidad #${srv.unidadNumero}, placa ${srv.placa}.`;
-      cuerpo = `
-        <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Paso 2 · Espera al pasajero</p>
-        <p class="text-sm font-extrabold text-[#082022]">Estás en: ${esc(srv.recojo)}</p>
-        ${srv.pasajeroContacto ? `<a href="https://wa.me/${telefono(srv.pasajeroContacto)}?text=${encodeURIComponent(msg)}" target="_blank" class="block text-center py-2.5 rounded-xl bg-[#1fa855] text-white font-bold text-[11px]">Avisar al pasajero que llegué</a>` : ""}
-        <button type="button" data-fase="destino" class="w-full py-3 rounded-xl bg-[#082022] text-white font-bold text-xs">Pasajero a bordo · ir al destino</button>
-        <button type="button" data-fase="recojo" class="w-full py-1.5 text-[10px] font-semibold text-slate-500 underline">Volver al paso anterior</button>`;
-    } else {
-      cuerpo = `
-        <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Paso 3 · Lleva al pasajero a su destino</p>
-        <p class="text-sm font-extrabold text-[#082022]">${esc(srv.destino)}</p>
-        <p id="srvNavDist" class="text-[11px] text-slate-600"></p>
-        <div class="grid grid-cols-2 gap-2">
-          <a href="${linkGoogle(srv.destino, srv.destinoPos)}" target="_blank" class="text-center py-2.5 rounded-xl bg-[#082022] text-white font-bold text-[11px]">Ir con Google Maps</a>
-          <a href="${linkWaze(srv.destino, srv.destinoPos)}" target="_blank" class="text-center py-2.5 rounded-xl bg-[#33ccff] text-[#082022] font-bold text-[11px]">Ir con Waze</a>
-        </div>
-        <p class="text-[10px] text-slate-500 text-center">Al dejar al pasajero, toca <b>Terminar servicio</b>.</p>`;
-    }
-    caja.innerHTML = `<div class="bg-[#f6f9f8] border border-slate-200 rounded-2xl p-3 space-y-2.5"><div class="flex items-start px-1">${barra}</div>${cuerpo}</div>`;
-    caja.querySelectorAll("[data-fase]").forEach(b => b.addEventListener("click", () => cambiarFase(b.dataset.fase)));
+        <button type="button" id="srvBtnAbrirNav" class="w-full py-3 rounded-xl bg-[#082022] hover:bg-[#0e3336] text-white font-bold text-sm">Abrir mapa de navegación</button>
+      </div>`;
+    $("srvBtnAbrirNav").addEventListener("click", abrirNav);
   }
   const d = $("srvNavDist");
-  if (d) d.textContent = dist !== null ? `A ${dist < 1000 ? Math.round(dist) + " m" : (dist / 1000).toFixed(1).replace(".", ",") + " km"} en línea recta` : (objetivo && !objetivo.pos ? "Toca Google Maps o Waze para ver la ruta." : "");
-
-  // Aviso (y vibración) una sola vez al acercarse al punto de recojo
-  if (cerca && srv.fase === "recojo" && !avisoCercaDado) {
-    avisoCercaDado = true;
-    aviso("Estás llegando al punto de recojo. Cuando llegues, toca \"Llegué al punto de recojo\".", "ok");
-    if (navigator.vibrate) navigator.vibrate([120, 80, 120]);
-  }
+  if (d) d.textContent = srv.fase === "en_punto" ? "Llegaste: espera al pasajero." : ruta && av ? resumenRuta() : calculando ? "Calculando la ruta…" : "";
+  actualizarNav();
 }
 
-function actualizarMapa(objetivo) {
+// Mini mapa para el servicio sin viaje asignado (solo la posición del taxi)
+function actualizarMapa() {
   if (typeof L === "undefined") return;
   if (!mapa) {
     mapa = L.map("srvMapa", { zoomControl: false, attributionControl: false }).setView([-14.7924, -71.4127], 14);
@@ -226,27 +464,13 @@ function actualizarMapa(objetivo) {
     const ll = [ultimaPos.lat, ultimaPos.lng];
     if (!mTaxi) mTaxi = L.circleMarker(ll, { radius: 9, color: "#fff", weight: 3, fillColor: "#eab308", fillOpacity: 1 }).addTo(mapa).bindTooltip("Tú");
     else mTaxi.setLatLng(ll);
-  }
-  const pos = objetivo && objetivo.pos;
-  if (pos) {
-    const ll = [pos.lat, pos.lng];
-    const color = srv.fase === "destino" ? "#e11d48" : "#059669";
-    if (!mObjetivo) mObjetivo = L.circleMarker(ll, { radius: 8, color: "#fff", weight: 3, fillColor: color, fillOpacity: 1 }).addTo(mapa);
-    else mObjetivo.setLatLng(ll).setStyle({ fillColor: color });
-    mObjetivo.bindTooltip(srv.fase === "destino" ? "Destino" : "Recojo");
-    const linea = ultimaPos ? [[ultimaPos.lat, ultimaPos.lng], ll] : [];
-    if (!lineaObjetivo) lineaObjetivo = L.polyline(linea, { color, weight: 3, dashArray: "6 8" }).addTo(mapa);
-    else lineaObjetivo.setLatLngs(linea).setStyle({ color });
-    if (ultimaPos) mapa.fitBounds(L.latLngBounds([[ultimaPos.lat, ultimaPos.lng], ll]).pad(0.35), { maxZoom: 17, animate: false });
-  } else {
-    if (mObjetivo) { mapa.removeLayer(mObjetivo); mObjetivo = null; }
-    if (lineaObjetivo) { mapa.removeLayer(lineaObjetivo); lineaObjetivo = null; }
-    if (ultimaPos) mapa.setView([ultimaPos.lat, ultimaPos.lng], Math.max(mapa.getZoom(), 15), { animate: false });
+    mapa.setView(ll, Math.max(mapa.getZoom(), 15), { animate: false });
   }
 }
 function limpiarMapa() {
-  [mTaxi, mObjetivo, lineaObjetivo].forEach(c => { if (c && mapa) mapa.removeLayer(c); });
-  mTaxi = mObjetivo = lineaObjetivo = null; faseDibujada = null;
+  if (mTaxi && mapa) mapa.removeLayer(mTaxi);
+  mTaxi = null;
+  limpiarNav();
 }
 
 // ---------------------------------------------------------------------------
@@ -305,7 +529,12 @@ async function detenerGps() {
 
 function recibir(p) {
   if (!srv || srv.cerrando) return;
+  // Rumbo: el del GPS, o calculado con el movimiento (algunos celulares no lo dan)
+  if (p.rumbo == null || isNaN(p.rumbo)) {
+    p.rumbo = ultimaPos && distancia(ultimaPos, p) > 4 ? rumboEntre(ultimaPos, p) : (ultimaPos ? ultimaPos.rumbo : null);
+  }
   ultimaPos = p;
+  navegar();
   const r = n => Math.round(n * 1e6) / 1e6;
   pendientes.push([r(p.lat), r(p.lng), Math.round(p.ms), p.vel == null ? null : Math.round(p.vel * 10) / 10, p.acc == null ? null : Math.round(p.acc)]);
   guardar(clavePts(srv.id), pendientes);
@@ -398,6 +627,11 @@ async function iniciarServicio(asignado) {
     guardar(CLAVE, srv); guardar(clavePts(srv.id), pendientes);
     aviso(nativo ? "Servicio iniciado. Puedes apagar la pantalla: la ubicación se seguirá enviando." : "Servicio iniciado. Deja esta pantalla abierta mientras dure el viaje.", "ok");
     await empezarGps();
+    if (asignado) {
+      // Viaje asignado: se abre el mapa con la ruta y el pasajero recibe su enlace por WhatsApp
+      abrirNav();
+      avisarPasajero("aceptado", "waAceptado");
+    }
   } catch (e) {
     aviso("No se pudo iniciar el servicio: " + (e.message || e), "error");
   } finally {
@@ -500,7 +734,7 @@ document.addEventListener("sh:unidad", (e) => {
     return;
   }
   if (srv && srv.cerrando) cerrar();
-  else if (srv) { aviso("Retomando tu servicio en curso…", "info"); empezarGps(); }
+  else if (srv) { aviso("Retomando tu servicio en curso…", "info"); empezarGps(); if (conViaje()) abrirNav(); }
   pintar();
 });
 

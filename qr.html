@@ -535,6 +535,8 @@
           <p class="text-xs text-slate-600 mt-1">La central ya recibió tu pedido y te confirmará la unidad por WhatsApp.</p>
         </div>
 
+        <p id="txtWaRetorno" class="hidden text-[11px] font-semibold rounded-xl px-3 py-2"></p>
+
         <div id="resumenRetornoBox" class="text-left bg-white border border-slate-200 rounded-2xl p-3.5 text-xs space-y-1 text-slate-700"></div>
 
         <a id="btnWhatsappRetorno" href="#" target="_blank"
@@ -619,7 +621,7 @@
     import {
       db, doc, onSnapshot, addDoc, collection, query, orderBy, serverTimestamp, runTransaction,
       isFirebaseConfigured, EMPRESA_CONFIG, cargarFlota, generarTicket, estaBloqueada,
-      refOperacion, normalizarOperacion, linkWhatsapp
+      refOperacion, normalizarOperacion, linkWhatsapp, avisarWhatsapp
     } from "./firebase-config.js";
 
     const params = new URLSearchParams(window.location.search);
@@ -896,8 +898,21 @@
       btn.textContent = "Enviando a Central...";
 
       try {
+        const txtWa = document.getElementById("txtWaRetorno");
+        txtWa.classList.add("hidden");
         if (isFirebaseConfigured && db) {
-          await addDoc(collection(db, "retornos"), registroRetorno);
+          const refRet = await addDoc(collection(db, "retornos"), registroRetorno);
+          // Confirmación automática al WhatsApp del pasajero (la envía el servidor)
+          txtWa.className = "text-[11px] font-semibold rounded-xl px-3 py-2 bg-sky-50 border border-sky-200 text-sky-800";
+          txtWa.textContent = `Enviando la confirmación a tu WhatsApp ${whatsapp}…`;
+          avisarWhatsapp("pedido", refRet.id).then(r => {
+            if (r.ok) {
+              txtWa.className = "text-[11px] font-semibold rounded-xl px-3 py-2 bg-emerald-50 border border-emerald-200 text-emerald-800";
+              txtWa.textContent = `✓ Te enviamos la confirmación a tu WhatsApp ${whatsapp}. Por ahí te llegará el enlace para seguir tu movilidad.`;
+            } else {
+              txtWa.classList.add("hidden");
+            }
+          });
         } else {
           const prev = JSON.parse(localStorage.getItem("sh_retornos") || "[]");
           prev.unshift({ id: "RET-" + Date.now(), ...registroRetorno });

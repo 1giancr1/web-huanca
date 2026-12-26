@@ -306,6 +306,21 @@ export function enlaceSeguimiento(token) {
   return `${location.origin}/seguir?t=${token}${ENTORNO === "pruebas" ? "&env=pruebas" : ""}`;
 }
 
+// WhatsApp automático al pasajero (lo envía el servidor: /api/whatsapp).
+// evento: "pedido" (id del retorno) | "aceptado" | "llego" (id del servicio).
+// Nunca lanza error: devuelve { ok:false, motivo } si no se pudo (sin internet, sin configurar…).
+export async function avisarWhatsapp(evento, id) {
+  try {
+    const r = await fetch("/api/whatsapp", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ evento, id, env: ENTORNO })
+    });
+    return await r.json().catch(() => ({ ok: false, motivo: "respuesta" }));
+  } catch (e) {
+    return { ok: false, motivo: "red" };
+  }
+}
+
 // Código de ticket corto y difícil de repetir: SH-7K3P9Q
 export function generarTicket(prefijo) {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";

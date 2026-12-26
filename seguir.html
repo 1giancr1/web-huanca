@@ -75,7 +75,7 @@
 
       <div id="cajaDistancia" class="hidden rounded-2xl px-3.5 py-3 bg-sky-50 border border-sky-200">
         <p id="txtDistancia" class="text-sm font-extrabold text-sky-900"></p>
-        <p class="text-[10px] text-sky-800 mt-0.5">Estimado en línea recta, puede variar según la ruta y el tráfico.</p>
+        <p id="txtDistNota" class="text-[10px] text-sky-800 mt-0.5">Estimado en línea recta, puede variar según la ruta y el tráfico.</p>
       </div>
 
       <div class="grid grid-cols-2 gap-2">
@@ -88,7 +88,8 @@
   </div>
 
   <script type="module">
-    import { db, collection, query, where, orderBy, onSnapshot, EMPRESA_CONFIG, linkWhatsapp } from "./firebase-config.js";
+    import { db, doc, collection, query, where, orderBy, onSnapshot, EMPRESA_CONFIG, linkWhatsapp } from "./firebase-config.js";
+    import { prepararRuta, avance, tramoRestante, textoMin } from "./rutas.js";
 
     const $ = id => document.getElementById(id);
     const params = new URLSearchParams(location.search);
@@ -122,6 +123,10 @@
     }
     let marcador = null, marcadorAprox = null, lineaAprox = null, marcadorPasajero = null, marcadorRecojo = null;
     const recorrido = L.polyline([], { color: "#14504f", weight: 5, opacity: .75, lineJoin: "round" }).addTo(mapa);
+    // Camino que le falta recorrer al taxi (la misma ruta que ve el conductor)
+    const rutaBorde = L.polyline([], { color: "#fff", weight: 9, opacity: .9, lineJoin: "round" }).addTo(mapa);
+    const rutaLinea = L.polyline([], { color: "#2563eb", weight: 5, opacity: .9, lineJoin: "round" }).addTo(mapa);
+    let rutaPas = null, avPas = null, marcadorDestino = null, rutaEncuadrada = "";
 
     // Seguir al taxi salvo que la persona mueva el mapa
     let seguir = true;
@@ -176,6 +181,7 @@
       const partes = String(s.chofer || "").split(/\s+/);
       if (partes[0]) $("avatar").textContent = (partes[0][0] + (partes[1] ? partes[1][0] : "")).toUpperCase();
 
+      if (s.estado !== "activo") pintarRuta(s, null);
       if (s.estado === "terminado") {
         chip("Viaje terminado", "bg-white/10 border border-white/15 text-white");
         const min = s.finMs && s.inicioMs ? Math.round((s.finMs - s.inicioMs) / 60000) : null;
@@ -254,17 +260,51 @@
       const mostrarRecojo = s.recojoPos && s.fase !== "destino";
       if (mostrarRecojo && !marcadorRecojo) marcadorRecojo = L.marker([s.recojoPos.lat, s.recojoPos.lng], { icon: L.divIcon({ className: "", html: '<div style="width:16px;height:16px;border-radius:50%;background:#059669;border:3px solid #fff;box-shadow:0 0 0 5px rgba(5,150,105,.2)"></div>', iconSize: [16, 16], iconAnchor: [8, 8] }) }).addTo(mapa).bindTooltip("Recojo");
       if (!mostrarRecojo && marcadorRecojo) { mapa.removeLayer(marcadorRecojo); marcadorRecojo = null; }
+      if (mostrarRecojo && marcadorRecojo) marcadorRecojo.setLatLng([s.recojoPos.lat, s.recojoPos.lng]);
 
-      // Distancia y tiempo estimado: hasta el pasajero (si compartió su ubicación) o hasta el punto de recojo
+      // Ruta por carretera (la calcula la app del conductor)
+      pintarRuta(s, p);
+
+      // Distancia y tiempo estimado
       const destinoEta = posPasajero || (s.fase === "recojo" && s.recojoPos ? L.latLng(s.recojoPos.lat, s.recojoPos.lng) : null);
-      if (s.fase === "en_punto" || s.fase === "destino") $("cajaDistancia").classList.add("hidden");
+      if (s.fase === "en_punto") $("cajaDistancia").classList.add("hidden");
+      else if (avPas && !sinSenal) {
+        // Según la ruta: lo que le falta al taxi para llegar al recojo o al destino
+        $("txtDistancia").textContent = s.fase === "destino"
+          ? `Llegas a tu destino en ~${textoMin(avPas.faltaS)} · faltan ${kmTexto(avPas.faltaM)}`
+          : avPas.faltaM < 80 ? "Tu taxi está llegando" : `Llega en ~${textoMin(avPas.faltaS)} · está a ${kmTexto(avPas.faltaM)} por la ruta`;
+        $("txtDistNota").textContent = "Según el camino marcado en el mapa; puede variar con el tráfico.";
+        $("cajaDistancia").classList.remove("hidden");
+      } else if (s.fase === "destino") $("cajaDistancia").classList.add("hidden");
       else if (destinoEta) {
+        $("txtDistNota").textContent = "Estimado en línea recta, puede variar según la ruta y el tráfico.";
         const metros = L.latLng(referencia).distanceTo(destinoEta) * 1.3;   // factor por curvas del camino
         const kmh = Math.max(25, (p.vel || 0) * 3.6);
         const min = Math.max(1, Math.round(metros / 1000 / kmh * 60));
         $("txtDistancia").textContent = metros < 80 ? "Tu taxi está llegando" : `Está a ~${kmTexto(metros)} · llega en ~${min} min`;
         $("cajaDistancia").classList.remove("hidden");
       }
+    }
+    function pintarRuta(s, p) {
+      const vigente = !!(p && rutaPas && s.estado === "activo" && (s.fase === "recojo" || s.fase === "destino") && rutaPas.fase === s.fase && rutaPas.pts.length > 1);
+      if (!vigente) { rutaLinea.setLatLngs([]); rutaBorde.setLatLngs([]); avPas = null; }
+      else {
+        avPas = avance(rutaPas, { lat: p.lat, lng: p.lng }, avPas ? avPas.idx : null);
+        const tramo = tramoRestante(rutaPas, avPas);
+        rutaLinea.setLatLngs(tramo); rutaBorde.setLatLngs(tramo);
+        // Al llegar una ruta nueva se muestra completa una vez
+        const clave = `${rutaPas.fase}|${rutaPas.ms}`;
+        if (seguir && rutaEncuadrada !== clave) {
+          rutaEncuadrada = clave;
+          mapa.fitBounds(L.latLngBounds(tramo).extend([p.lat, p.lng]), { padding: [40, 40], maxZoom: 16 });
+        }
+      }
+      // Destino del pasajero (cuando ya va a bordo)
+      const h = s.estado === "activo" && s.fase === "destino" ? (s.destinoPos || (rutaPas && rutaPas.fase === "destino" ? rutaPas.hasta : null)) : null;
+      if (h) {
+        if (!marcadorDestino) marcadorDestino = L.marker([h.lat, h.lng], { icon: L.divIcon({ className: "", html: '<div style="width:20px;height:20px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#e11d48;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35)"></div>', iconSize: [20, 20], iconAnchor: [10, 20] }) }).addTo(mapa).bindTooltip("Tu destino");
+        else marcadorDestino.setLatLng([h.lat, h.lng]);
+      } else if (marcadorDestino) { mapa.removeLayer(marcadorDestino); marcadorDestino = null; }
     }
     setInterval(pintar, 5000);
 
@@ -293,6 +333,13 @@
             pts.sort((a, b) => a.t - b.t);
             recorrido.setLatLngs(pts.map(x => [x.la, x.lo]));
             if (servicio && servicio.estado === "terminado") pintar();
+          });
+          // Ruta que calcula la app del conductor (se actualiza si cambia de camino)
+          onSnapshot(doc(db, "servicios", d.id, "ruta", "actual"), (rs) => {
+            const r = rs.exists() ? rs.data() : null;
+            rutaPas = r && r.poly ? { ...prepararRuta({ poly: r.poly, distM: r.distM, durS: r.durS, hasta: r.hasta }), fase: r.fase, ms: r.ms } : null;
+            avPas = null;
+            pintar();
           });
         }
         pintar();
