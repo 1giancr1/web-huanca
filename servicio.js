@@ -194,7 +194,9 @@ function navegar() {
   if (srv.fase === "recojo" && o.pos && !srv.llegadaAuto) {
     const d = distancia(ultimaPos, o.pos);
     const limite = o.pos.aprox ? LLEGADA_APROX_M : LLEGADA_M;
-    if (d <= limite && (ultimaPos.acc == null || ultimaPos.acc <= 80)) cercaN++; else cercaN = 0;
+    // También cuenta como llegada estar al final del camino marcado (el punto puede estar dentro de un local o patio)
+    const finDeRuta = !!(ruta && ruta.fase === "recojo" && av && av.faltaM <= 30 && d <= 150);
+    if ((d <= limite || finDeRuta) && (ultimaPos.acc == null || ultimaPos.acc <= 80)) cercaN++; else cercaN = 0;
     if (cercaN >= 2) { srv.llegadaAuto = true; llegue(); }
   }
 }
@@ -590,7 +592,8 @@ async function enviar(forzar) {
 
 window.addEventListener("online", () => { aviso("Señal recuperada: enviando tu recorrido…", "ok"); if (srv && srv.cerrando) cerrar(); else enviar(true); });
 window.addEventListener("offline", () => { aviso("Sin señal: tu recorrido se sigue guardando en el celular.", "alerta"); pintar(); });
-setInterval(() => { if (srv && !srv.cerrando) enviar(false); else if (srv && srv.cerrando) cerrar(); }, 15000);
+// Cada 15 s: envío pendiente y revisión de llegada (un taxi detenido no genera posiciones nuevas)
+setInterval(() => { if (srv && !srv.cerrando) { navegar(); enviar(false); } else if (srv && srv.cerrando) cerrar(); }, 15000);
 
 // ---------------------------------------------------------------------------
 // Iniciar / terminar
