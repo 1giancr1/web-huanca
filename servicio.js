@@ -19,7 +19,10 @@ const BG = enApp
 // Solo se considera "nativo" (sigue con la pantalla apagada) si el plugin está disponible
 const nativo = !!BG;
 
-const CLAVE = "sh_servicio_activo";
+// El servicio se guarda en el celular POR UNIDAD: sh_servicio_activo_<unidadId>.
+// Así, si varios conductores usan el mismo celular, cada uno solo ve el suyo.
+const CLAVE_BASE = "sh_servicio_activo";
+let CLAVE = null;                  // se fija al ingresar la unidad
 const ENVIO_MIN_MS = 10000;    // como mínimo cada 10 s si se movió
 const ENVIO_MAX_MS = 30000;    // y siempre cada 30 s aunque esté detenido
 const DIST_MIN_M = 25;         // movimiento mínimo para enviar antes de 30 s
@@ -45,14 +48,35 @@ document.head.appendChild(estilo);
 // Estado
 // ---------------------------------------------------------------------------
 let unidad = null;                 // unidad en turno (la envía chofer.html)
-let srv = leer(CLAVE);             // servicio activo guardado en el celular
-let pendientes = srv ? (leer(clavePts(srv.id)) || []) : [];
+let srv = null;                    // servicio activo de la unidad en turno (guardado en el celular)
+let pendientes = [];
+// Versión anterior: un solo servicio para todo el celular → se pasa a la clave de su unidad
+(() => {
+  const viejo = leer(CLAVE_BASE);
+  if (!viejo) return;
+  if (viejo.unidadId && !leer(CLAVE_BASE + "_" + viejo.unidadId)) guardar(CLAVE_BASE + "_" + viejo.unidadId, viejo);
+  guardar(CLAVE_BASE, null);
+})();
 let watchId = null, wake = null, enviando = false;
 let ultimaPos = null, ultimoEnvio = { ms: 0, lat: null, lng: null }, ultimoTramoMs = Date.now(), ultimoOkMs = 0;
 
 function leer(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
 function guardar(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 function clavePts(id) { return "sh_servicio_pts_" + id; }
+// ¿El error es por falta de señal? (si no, es otro problema y se muestra tal cual)
+function esFallaDeRed(e) {
+  return !navigator.onLine || ["unavailable", "deadline-exceeded", "resource-exhausted", "cancelled"].includes(e && e.code);
+}
+// El servicio ya no existe en la central (se borró o se canceló): se quita del celular en vez de reintentar para siempre
+function servicioBorrado() {
+  if (!srv) return;
+  guardar(clavePts(srv.id), null);
+  guardar(CLAVE, null);
+  srv = null; pendientes = []; ultimaPos = null;
+  detenerGps(); limpiarMapa();
+  aviso("Este servicio ya no existe en la central (fue borrado o cancelado). Se quitó de tu celular.", "alerta");
+  pintar();
+}
 const token = generarTokenSeguimiento;
 function distancia(a, b) {
   const R = 6371000, r = x => x * Math.PI / 180;
@@ -88,7 +112,9 @@ function pintar() {
 
   if (srv && srv.cerrando) {
     ui.estado.textContent = "Cerrando servicio…";
-    ui.detalle.textContent = `Quedan ${pendientes.length} punto(s) por enviar. Se cerrará solo al recuperar la señal.`;
+    ui.detalle.textContent = navigator.onLine
+      ? `Enviando a la central lo que falta${pendientes.length ? ` (${pendientes.length} punto(s))` : ""}…`
+      : `Quedan ${pendientes.length} punto(s) por enviar. Se cerrará solo al recuperar la señal.`;
     return;
   }
   if (!activo) {
@@ -581,7 +607,9 @@ async function enviar(forzar) {
     ultimoOkMs = ahora;
     if (/Retomando|Sin conexión|Sin señal|Señal recuperada/.test(ui.msg.textContent)) aviso("");
   } catch (e) {
-    aviso("Sin conexión con la central: la ubicación se guarda y se enviará al volver la señal.", "alerta");
+    if (e && e.code === "not-found") { enviando = false; servicioBorrado(); return; }
+    if (esFallaDeRed(e)) aviso("Sin conexión con la central: la ubicación se guarda y se enviará al volver la señal.", "alerta");
+    else aviso(`No se pudo enviar la ubicación a la central (${e.code || e.message || e}). Se reintentará sola.`, "error");
   } finally {
     enviando = false;
     pintar();
@@ -663,8 +691,11 @@ function pintarAsignados() {
     if (a) iniciarServicio(a);
   }));
 }
+let dejarDeEscuchar = null;
 function escucharAsignados() {
-  onSnapshot(query(collection(db, "servicios"), where("unidadId", "==", unidad.id)), (snap) => {
+  if (dejarDeEscuchar) dejarDeEscuchar();
+  asignados = [];
+  dejarDeEscuchar = onSnapshot(query(collection(db, "servicios"), where("unidadId", "==", unidad.id)), (snap) => {
     asignados = [];
     snap.forEach(d => { const x = d.data(); if (x.estado === "asignado") asignados.push({ id: d.id, ...x }); });
     asignados.sort((a, b) => (a.creadoMs || 0) - (b.creadoMs || 0));
@@ -692,7 +723,8 @@ async function cerrar() {
       await esperar();
       const antes = pendientes.length;
       await enviar(true);
-      if (pendientes.length >= antes) throw new Error("sin conexión");
+      if (!srv) return;                       // el servicio ya no existía en la central
+      if (pendientes.length >= antes) throw Object.assign(new Error("no se pudo subir el recorrido"), { code: navigator.onLine ? "envio" : "unavailable" });
     }
     await updateDoc(doc(db, "servicios", srv.id), { estado: "terminado", finMs: Date.now(), puntos: srv.puntos || 0 });
     guardar(clavePts(srv.id), null);
@@ -700,7 +732,9 @@ async function cerrar() {
     srv = null; ultimaPos = null; limpiarMapa();
     aviso("Servicio terminado. El recorrido quedó guardado.", "ok");
   } catch (e) {
-    aviso("No hay señal para cerrar el servicio. Se cerrará solo al recuperar la cobertura.", "alerta");
+    if (e && e.code === "not-found") servicioBorrado();
+    else if (esFallaDeRed(e)) aviso("No hay señal para cerrar el servicio. Se cerrará solo al recuperar la cobertura.", "alerta");
+    else aviso(`No se pudo cerrar el servicio (${e.code || e.message || e}). Se reintentará solo en unos segundos.`, "error");
   } finally {
     cerrandoAhora = false;
     pintar();
@@ -726,16 +760,18 @@ document.getElementById("btnSalir")?.addEventListener("click", (e) => {
 // ---------------------------------------------------------------------------
 // Unidad en turno (la avisa chofer.html). Si había un servicio abierto, se retoma.
 // ---------------------------------------------------------------------------
-document.addEventListener("sh:unidad", (e) => {
-  const primera = !unidad;
-  unidad = e.detail;
-  if (!primera) return;
+document.addEventListener("sh:unidad", async (e) => {
+  const nueva = e.detail;
+  if (unidad && unidad.id === nueva.id) { unidad = nueva; return; }   // misma unidad: solo datos actualizados
+  // Ingresó otra unidad/conductor: se suelta todo lo del anterior (cada conductor es independiente)
+  if (unidad) { await detenerGps(); limpiarMapa(); aviso(""); }
+  unidad = nueva;
+  CLAVE = CLAVE_BASE + "_" + unidad.id;
+  srv = leer(CLAVE);
+  if (srv && srv.unidadId && srv.unidadId !== unidad.id) srv = null;
+  pendientes = srv ? (leer(clavePts(srv.id)) || []) : [];
+  ultimaPos = null; ultimoEnvio = { ms: 0, lat: null, lng: null }; ultimoOkMs = 0;
   escucharAsignados();
-  if (srv && srv.unidadId !== unidad.id) {
-    aviso(`Hay un servicio abierto de la Unidad #${srv.unidadNumero}. Ingresa con esa unidad para terminarlo.`, "alerta");
-    ui.iniciar.classList.add("hidden");
-    return;
-  }
   if (srv && srv.cerrando) cerrar();
   else if (srv) { aviso("Retomando tu servicio en curso…", "info"); empezarGps(); if (conViaje()) abrirNav(); }
   pintar();
