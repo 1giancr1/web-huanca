@@ -694,6 +694,7 @@
         window.addEventListener("storage", cargarDesdeLocalStorage);
       }
       generarGridQRs();
+      document.dispatchEvent(new CustomEvent("sh:gerencia"));   // activa la radio de la central
     });
 
     // ---------------------------------------------------------------------
@@ -2052,5 +2053,6 @@
     }
   </script>
   <script type="module" src="./lugares-gerencia.js"></script>
+  <script type="module" src="./radio.js"></script>
 </body>
 </html>

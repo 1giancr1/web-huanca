@@ -40,6 +40,10 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Foto de las facturas de grifo/taller desde el portal -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Radio de la empresa (hablar por el walkie-talkie dentro de la app) -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <!-- Los permisos de ubicación y de la notificación "Servicio en curso" los agrega el plugin de ubicación -->
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 </manifest>

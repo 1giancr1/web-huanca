@@ -18,7 +18,8 @@ import {
   orderBy,
   serverTimestamp,
   runTransaction,
-  where
+  where,
+  limit
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 // Proyecto REAL (producción)
@@ -120,7 +121,8 @@ export {
   orderBy,
   serverTimestamp,
   runTransaction,
-  where
+  where,
+  limit
 };
 
 // ============================================================================
