@@ -271,7 +271,17 @@ async function cambiarFase(fase) {
 async function llegue() {
   await cambiarFase("en_punto");
   if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
-  avisarPasajero("llego", "waLlego");
+  avisarPasajero("llego", "waLlego");   // WhatsApp
+  avisarLlegadaChat();                  // chat de la app (el pasajero lo ve en su enlace de seguimiento)
+}
+
+// Mensaje automático en el chat de la app: "Ya llegué…" (una sola vez por viaje)
+async function avisarLlegadaChat() {
+  if (!srv || srv.chatLlego) return;
+  srv.chatLlego = true; guardar(CLAVE, srv);
+  const texto = `🚕 Ya llegué al punto de recojo${srv.recojo ? ` (${srv.recojo})` : ""}. Te espero en la unidad #${srv.unidadNumero}, placa ${srv.placa}.`;
+  try { await addDoc(collection(db, "servicios", srv.id, "mensajes"), { de: "chofer", texto, ms: Date.now(), auto: true }); }
+  catch (e) { if (srv) { srv.chatLlego = false; guardar(CLAVE, srv); } }
 }
 
 // ---------------------------------------------------------------------------
