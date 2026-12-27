@@ -1401,7 +1401,7 @@
     function renderUnidad(u) {
       unidadActiva = u;
       // Avisa al módulo de servicio (servicio.js) qué unidad está en turno
-      document.dispatchEvent(new CustomEvent("sh:unidad", { detail: { id: u.id || selectUnidad.value, numero: u.numero, placa: u.placa, chofer: u.chofer } }));
+      document.dispatchEvent(new CustomEvent("sh:unidad", { detail: { id: u.id || selectUnidad.value, numero: u.numero, placa: u.placa, chofer: u.chofer, telefono: u.telefono || u.yape || "" } }));
       const deuda = r2(u.deuda);
       const limite = Number(EMPRESA_CONFIG.limiteDeudaBloqueo || 100);
       const margen = Math.max(0, limite - Math.max(0, deuda));

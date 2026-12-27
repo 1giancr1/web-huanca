@@ -7,6 +7,7 @@
 //   servicios/{id}            → unidad, chofer, estado, token del enlace, última posición
 //   servicios/{id}/tramos/{…} → lotes de puntos del recorrido
 import { db, doc, setDoc, updateDoc, addDoc, collection, query, where, onSnapshot, generarTokenSeguimiento, enlaceSeguimiento as enlaceDe, esc, avisarWhatsapp } from "./firebase-config.js";
+import { abrirChat, escucharNoLeidos, telLink, telTexto, chatAbierto } from "./chat.js";
 import { ubicarLugar, calcularRuta, avance, tramoRestante, instruccion, textoDist, textoMin, rumboEntre } from "./rutas.js";
 
 const enApp = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" && window.Capacitor.isNativePlatform());
@@ -101,6 +102,7 @@ function aviso(texto, tipo = "info") {
 function pintar() {
   pintarAsignados();
   pintarNavegacion();
+  pintarContacto();
   const activo = !!srv && !srv.cerrando;
   ui.iniciar.classList.toggle("hidden", activo || !!(srv && srv.cerrando));
   ui.terminar.classList.toggle("hidden", !activo);
@@ -244,6 +246,95 @@ async function llegue() {
   await cambiarFase("en_punto");
   if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
   avisarPasajero("llego", "waLlego");
+}
+
+// ---------------------------------------------------------------------------
+// Chat con el pasajero y llamada (dentro de la app)
+// ---------------------------------------------------------------------------
+let dejarChat = null, noLeidos = 0, chatDeId = null;
+function escucharChat() {
+  if (!srv || chatDeId === srv.id) return;
+  pararChat();
+  chatDeId = srv.id;
+  dejarChat = escucharNoLeidos(srv.id, "chofer", (n, ultimo) => {
+    noLeidos = chatAbierto() ? 0 : n;
+    pintarContacto();
+    if (ultimo && !chatAbierto()) {
+      if (navigator.vibrate) navigator.vibrate([150, 80, 150]);
+      avisoFlotante(`💬 Pasajero: ${ultimo.texto}`, abrirChatPasajero);
+    }
+  });
+}
+function pararChat() {
+  if (dejarChat) dejarChat();
+  dejarChat = null; chatDeId = null; noLeidos = 0;
+}
+function abrirChatPasajero() {
+  if (!srv) return;
+  abrirChat({
+    servicioId: srv.id, yo: "chofer",
+    titulo: nombrePasajero() || "Pasajero",
+    subtitulo: [srv.pasajeroContacto ? telTexto(srv.pasajeroContacto) : "", srv.recojo ? `Recojo: ${srv.recojo}` : ""].filter(Boolean).join(" · "),
+    telefono: srv.pasajeroContacto,
+    alLeer: () => { noLeidos = 0; pintarContacto(); }
+  });
+}
+// Fila "Pasajero · número · Llamar · Chat" (en la navegación y en la tarjeta del portal)
+function htmlContacto(idBadge) {
+  const tel = telLink(srv && srv.pasajeroContacto);
+  return `
+    <div class="flex items-center gap-2 bg-[#f6f9f8] border border-slate-200 rounded-2xl px-3 py-2">
+      <div class="min-w-0 flex-1">
+        <p class="text-xs font-extrabold text-[#082022] truncate">${esc(nombrePasajero() || "Pasajero")}</p>
+        <p class="text-[11px] text-slate-500 truncate">${srv && srv.pasajeroContacto ? esc(telTexto(srv.pasajeroContacto)) : "Sin número registrado"}</p>
+      </div>
+      ${tel ? `<a href="${tel}" class="shrink-0 flex items-center gap-1 bg-[#1fa855] text-white text-[11px] font-bold px-3 py-2 rounded-xl">
+        <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2Z"/></svg>Llamar</a>` : ""}
+      <button type="button" data-chat="1" class="relative shrink-0 flex items-center gap-1 bg-[#082022] text-white text-[11px] font-bold px-3 py-2 rounded-xl">
+        <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M4 5h16v11H9l-5 4V5Z"/></svg>Chat
+        <span id="${idBadge}" class="${noLeidos ? "" : "hidden"} absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-extrabold flex items-center justify-center">${noLeidos}</span>
+      </button>
+    </div>`;
+}
+function pintarContacto() {
+  ["navChatBadge", "srvChatBadge"].forEach(id => {
+    const b = $(id);
+    if (b) { b.textContent = noLeidos > 9 ? "9+" : String(noLeidos); b.classList.toggle("hidden", !noLeidos); }
+  });
+  // Tarjeta del portal
+  let caja = $("srvContacto");
+  const activo = !!srv && !srv.cerrando;
+  if (!caja && activo) {
+    caja = document.createElement("div");
+    caja.id = "srvContacto";
+    ui.enlaceBox.parentNode.insertBefore(caja, ui.enlaceBox);
+  }
+  if (caja) {
+    if (!activo) { caja.innerHTML = ""; caja.dataset.id = ""; return; }
+    if (caja.dataset.id !== srv.id) {
+      caja.dataset.id = srv.id;
+      caja.innerHTML = htmlContacto("srvChatBadge");
+      caja.querySelector("[data-chat]").addEventListener("click", abrirChatPasajero);
+      pintarContacto();
+    }
+  }
+}
+// Aviso flotante arriba de todo (también sobre el mapa de navegación); al tocarlo abre el chat
+let avisoTimer = null;
+function avisoFlotante(texto, alTocar) {
+  let el = $("srvAvisoFlotante");
+  if (!el) {
+    el = document.createElement("button");
+    el.id = "srvAvisoFlotante"; el.type = "button";
+    el.className = "fixed left-3 right-3 z-[5500] text-left bg-[#082022] text-white text-sm font-bold rounded-2xl px-4 py-3 shadow-2xl border border-[#c5b496]/40 hidden";
+    el.style.top = "calc(env(safe-area-inset-top,0px) + 90px)";
+    document.body.appendChild(el);
+  }
+  el.textContent = texto.length > 120 ? texto.slice(0, 117) + "…" : texto;
+  el.onclick = () => { el.classList.add("hidden"); if (alTocar) alTocar(); };
+  el.classList.remove("hidden");
+  clearTimeout(avisoTimer);
+  avisoTimer = setTimeout(() => el.classList.add("hidden"), 6000);
 }
 
 // WhatsApp automático al pasajero (aceptado / llegó). Si no se puede, queda el botón manual.
@@ -398,7 +489,8 @@ function pintarPanelNav(o, punto) {
       <div class="flex items-center justify-between gap-2">
         <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Paso ${pasoN} de 3 · ${etiqueta}</p>
         <button type="button" data-nav="minimizar" class="text-[11px] font-bold text-[#14504f] px-2 py-1 rounded-lg bg-[#f2f8f7] border border-slate-200">Minimizar</button>
-      </div>`;
+      </div>
+      ${htmlContacto("navChatBadge")}`;
     const respaldo = errorRuta === "sinpunto" && o
       ? `<p class="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">No encontramos este lugar en el mapa. Pide al pasajero que te comparta su ubicación por WhatsApp, o <a class="underline font-bold" target="_blank" href="${linkGoogle(o.texto, null)}">búscalo en Google Maps</a>.</p>` : "";
     let cuerpo = "";
@@ -434,6 +526,7 @@ function pintarPanelNav(o, punto) {
     }
     panel.innerHTML = cab + cuerpo;
     panel.querySelectorAll("[data-fase]").forEach(b => b.addEventListener("click", () => cambiarFase(b.dataset.fase)));
+    panel.querySelectorAll("[data-chat]").forEach(b => b.addEventListener("click", abrirChatPasajero));
     panel.querySelectorAll("[data-nav]").forEach(b => b.addEventListener("click", () => {
       const a = b.dataset.nav;
       if (a === "minimizar") cerrarNav();
@@ -496,6 +589,7 @@ function actualizarMapa() {
   }
 }
 function limpiarMapa() {
+  pararChat();
   if (mTaxi && mapa) mapa.removeLayer(mTaxi);
   mTaxi = null;
   limpiarNav();
@@ -643,7 +737,7 @@ async function iniciarServicio(asignado) {
       };
       await updateDoc(doc(db, "servicios", asignado.id), {
         estado: "activo", inicioMs: ahora, actualizadoMs: ahora, chofer: unidad.chofer, placa: unidad.placa, origen: nativo ? "app" : "web",
-        fase: "recojo", faseMs: ahora
+        fase: "recojo", faseMs: ahora, choferTelefono: unidad.telefono || ""
       });
     } else {
       const ref = doc(collection(db, "servicios"));
@@ -651,13 +745,14 @@ async function iniciarServicio(asignado) {
       await setDoc(ref, {
         unidadId: nuevo.unidadId, unidadNumero: nuevo.unidadNumero, placa: nuevo.placa, chofer: nuevo.chofer,
         token: nuevo.token, estado: "activo", inicioMs: ahora, finMs: null, ultimaPos: null,
-        actualizadoMs: ahora, puntos: 0, origen: nativo ? "app" : "web"
+        actualizadoMs: ahora, puntos: 0, origen: nativo ? "app" : "web", choferTelefono: unidad.telefono || ""
       });
     }
     srv = nuevo; pendientes = []; ultimaPos = null; ultimoEnvio = { ms: 0, lat: null, lng: null }; ultimoTramoMs = Date.now(); ultimoOkMs = 0;
     guardar(CLAVE, srv); guardar(clavePts(srv.id), pendientes);
     aviso(nativo ? "Servicio iniciado. Puedes apagar la pantalla: la ubicación se seguirá enviando." : "Servicio iniciado. Deja esta pantalla abierta mientras dure el viaje.", "ok");
     await empezarGps();
+    escucharChat();
     if (asignado) {
       // Viaje asignado: se abre el mapa con la ruta y el pasajero recibe su enlace por WhatsApp
       abrirNav();
@@ -773,7 +868,7 @@ document.addEventListener("sh:unidad", async (e) => {
   ultimaPos = null; ultimoEnvio = { ms: 0, lat: null, lng: null }; ultimoOkMs = 0;
   escucharAsignados();
   if (srv && srv.cerrando) cerrar();
-  else if (srv) { aviso("Retomando tu servicio en curso…", "info"); empezarGps(); if (conViaje()) abrirNav(); }
+  else if (srv) { aviso("Retomando tu servicio en curso…", "info"); empezarGps(); escucharChat(); if (conViaje()) abrirNav(); }
   pintar();
 });
 
