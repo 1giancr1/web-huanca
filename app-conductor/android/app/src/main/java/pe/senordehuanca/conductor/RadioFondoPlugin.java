@@ -31,6 +31,15 @@ import com.getcapacitor.annotation.PermissionCallback;
 })
 public class RadioFondoPlugin extends Plugin {
 
+    // Al abrir la app: si la radio estaba encendida (por ejemplo, después de actualizar la app), se vuelve a encender
+    @Override
+    public void load() {
+        if (getContext().getSharedPreferences(RadioService.PREFS, Context.MODE_PRIVATE).getBoolean("activa", false)) {
+            try { ContextCompat.startForegroundService(getContext(), new Intent(getContext(), RadioService.class)); }
+            catch (Exception ignored) { }
+        }
+    }
+
     @PluginMethod
     public void iniciar(PluginCall call) {
         getContext().getSharedPreferences(RadioService.PREFS, Context.MODE_PRIVATE).edit()
