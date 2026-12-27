@@ -6,7 +6,7 @@
 // Datos en Firestore:
 //   servicios/{id}            → unidad, chofer, estado, token del enlace, última posición
 //   servicios/{id}/tramos/{…} → lotes de puntos del recorrido
-import { db, doc, setDoc, updateDoc, addDoc, collection, query, where, onSnapshot, generarTokenSeguimiento, enlaceSeguimiento as enlaceDe, esc, avisarWhatsapp } from "./firebase-config.js";
+import { db, doc, setDoc, updateDoc, addDoc, collection, query, where, onSnapshot, getDocs, generarTokenSeguimiento, enlaceSeguimiento as enlaceDe, esc, avisarWhatsapp } from "./firebase-config.js";
 import { abrirChat, escucharNoLeidos, telLink, telTexto, chatAbierto } from "./chat.js";
 import { ubicarLugar, calcularRuta, avance, tramoRestante, instruccion, textoDist, textoMin, rumboEntre } from "./rutas.js";
 
@@ -171,10 +171,23 @@ function linkGoogle(texto, pos) {
 const nombrePasajero = () => srv && srv.pasajero ? srv.pasajero.split("(")[0].trim() : "";
 
 // Punto del recojo o destino: el exacto (si el pasajero compartió su ubicación) o el lugar buscado en el mapa
+// Lugares de la empresa (gerencia > Lugares): si el pedido no trae punto, se busca primero ahí por el nombre
+async function lugarDeEmpresa(texto) {
+  const n = t => String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").trim();
+  const buscado = n(String(texto || "").replace(/\s*\(.*\)\s*$/, ""));
+  if (!buscado) return null;
+  try {
+    const snap = await getDocs(query(collection(db, "lugares"), where("estado", "==", "activo")));
+    let mejor = null;
+    snap.forEach(d => { const l = d.data(); const nl = n(l.nombre); if (l.lat != null && nl && (nl === buscado || buscado.includes(nl) || nl.includes(buscado))) mejor = mejor || { lat: l.lat, lng: l.lng }; });
+    return mejor;
+  } catch (e) { return null; }
+}
+
 async function ubicarObjetivo(o) {
   if (o.pos) return o.pos;
   if (srv["sinPunto_" + o.campo]) return null;
-  const p = await ubicarLugar(o.texto);
+  const p = (await lugarDeEmpresa(o.texto)) || (await ubicarLugar(o.texto));
   if (!srv) return null;
   if (!p) { srv["sinPunto_" + o.campo] = true; guardar(CLAVE, srv); return null; }
   srv[o.campo] = p; guardar(CLAVE, srv);
@@ -207,6 +220,24 @@ async function asegurarRuta(forzar = false) {
     calculando = false;
     pintar();
   }
+}
+
+// El conductor marca a mano el punto (pedido sin ubicación): se guarda para él y para el pasajero
+let marcandoPunto = false;
+function ponerPuntoManual(pos) {
+  const o = objetivo();
+  if (!o || !srv) return;
+  const p = { lat: Math.round(pos.lat * 1e6) / 1e6, lng: Math.round(pos.lng * 1e6) / 1e6, manual: true };
+  marcandoPunto = false;
+  srv[o.campo] = p;
+  delete srv["sinPunto_" + o.campo];
+  guardar(CLAVE, srv);
+  updateDoc(doc(db, "servicios", srv.id), { [o.campo]: p }).catch(() => {});
+  errorRuta = ""; ruta = null; av = null; ultimoCalculoMs = 0;
+  navSeguir = true; $("navCentrar")?.classList.add("hidden");
+  if (navigator.vibrate) navigator.vibrate(60);
+  pintar();
+  asegurarRuta();
 }
 
 // Se llama con cada posición nueva del GPS
@@ -387,6 +418,8 @@ function abrirNav() {
     navMapa = L.map("navMapa", { zoomControl: false, attributionControl: true }).setView(ultimaPos ? [ultimaPos.lat, ultimaPos.lng] : [-14.7924, -71.4127], 16);
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(navMapa);
     navMapa.on("dragstart", () => { navSeguir = false; $("navCentrar").classList.remove("hidden"); });
+    // Marcar a mano el punto de recojo/destino cuando el pedido no trae ubicación
+    navMapa.on("click", (ev) => { if (marcandoPunto) ponerPuntoManual({ lat: ev.latlng.lat, lng: ev.latlng.lng }); });
   }
   setTimeout(() => { if (navMapa) { navMapa.invalidateSize(); ajustarVista = true; actualizarNav(); } }, 80);
   panelDibujado = null;
@@ -482,7 +515,7 @@ function resumenRuta() {
 function pintarPanelNav(o, punto) {
   const panel = $("navPanel");
   if (!panel) return;
-  const clave = `${srv.fase}|${srv.waLlego || ""}|${errorRuta}|${!!ruta}`;
+  const clave = `${srv.fase}|${srv.waLlego || ""}|${errorRuta}|${!!ruta}|${marcandoPunto}`;
   if (clave !== panelDibujado) {
     panelDibujado = clave;
     const pasoN = { recojo: 1, en_punto: 2, destino: 3 }[srv.fase] || 1;
@@ -494,7 +527,10 @@ function pintarPanelNav(o, punto) {
       </div>
       ${htmlContacto("navChatBadge")}`;
     const respaldo = errorRuta === "sinpunto" && o
-      ? `<p class="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">No encontramos este lugar en el mapa. Pide al pasajero que te comparta su ubicación por WhatsApp, o <a class="underline font-bold" target="_blank" href="${linkGoogle(o.texto, null)}">búscalo en Google Maps</a>.</p>` : "";
+      ? `<div class="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 space-y-2">
+          <p>${marcandoPunto ? "<b>Toca en el mapa</b> el lugar exacto. Se trazará el camino y el pasajero también lo verá." : "Este lugar no tiene ubicación en el mapa. Márcalo tú (pregúntale al pasajero por el chat si no sabes dónde es)."}</p>
+          <button type="button" data-nav="marcar" class="w-full py-2.5 rounded-xl ${marcandoPunto ? "bg-white border border-amber-300 text-amber-900" : "bg-amber-500 text-white"} font-bold text-xs">${marcandoPunto ? "Cancelar" : "📍 Marcar el punto en el mapa"}</button>
+        </div>` : "";
     let cuerpo = "";
     if (srv.fase === "recojo") {
       cuerpo = `
@@ -533,6 +569,7 @@ function pintarPanelNav(o, punto) {
       const a = b.dataset.nav;
       if (a === "minimizar") cerrarNav();
       else if (a === "llegue") { srv.llegadaAuto = true; llegue(); }
+      else if (a === "marcar") { marcandoPunto = !marcandoPunto; if (marcandoPunto) { navSeguir = false; $("navCentrar").classList.remove("hidden"); } actualizarNav(); }
       else if (a === "terminar") ui.terminar.click();
     }));
   }

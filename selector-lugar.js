@@ -332,7 +332,7 @@ function pintarLista() {
     if (q.length >= 3) {
       html += `<p class="px-4 pt-4 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">¿No aparece tu lugar?</p>`;
       html += fila(ICONOS.marcar, `Marcar «${escH(q)}» en el mapa`, "Pon el pin en el lugar; el conductor llegará a ese punto", "marcar", 0, true);
-      html += fila(ICONOS.texto, `Usar «${escH(q)}» sin marcar en el mapa`, "El conductor lo buscará por el nombre", "texto", 0);
+      html += fila(ICONOS.texto, `Usar «${escH(q)}» sin marcar en el mapa`, "⚠️ Sin punto en el mapa el conductor no verá el camino", "texto", 0);
     }
   }
   $("slLista").innerHTML = html;
@@ -343,7 +343,17 @@ function elegir(accion, i) {
   if (accion === "gps") usarMiUbicacion();
   else if (accion === "mapa") modoMapa(base || ESPINAR, "", base ? 17 : 15);
   else if (accion === "texto") terminar({ texto: $("slBuscar").value.trim(), pos: null });
-  else if (accion === "frecuente") { const f = FRECUENTES[i]; terminar({ texto: f.nombre, pos: f.pos }); }
+  else if (accion === "frecuente") {
+    const f = FRECUENTES[i];
+    if (f.pos) { terminar({ texto: f.nombre, pos: f.pos }); return; }
+    // Sin ubicación conocida: se usa la de los Lugares de la empresa o se pide marcarla en el mapa
+    const propio = lugaresEmpresa.find(l => coincide(l.nombre, f.nombre) || coincide(f.nombre, l.nombre));
+    if (propio) { terminar({ texto: f.nombre, pos: { lat: propio.lat, lng: propio.lng } }); return; }
+    modoMapa(base || ESPINAR, "", base ? 17 : 14).then(() => {
+      nombreFijo = f.nombre;
+      $("slDir").textContent = `${f.nombre} · mueve el mapa hasta el lugar exacto`;
+    });
+  }
   else if (accion === "resultado") { const r = resultados[i]; modoMapa(r.pos, [r.nombre, r.detalle.split(" · ")[0]].filter(Boolean).join(", ")); }
   else if (accion === "empresa") {
     const l = lugaresEmpresa[i];
