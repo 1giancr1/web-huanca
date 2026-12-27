@@ -756,7 +756,7 @@
             token: generarTokenSeguimiento(), estado: "asignado", creadoMs: Date.now(), inicioMs: null, finMs: null,
             ultimaPos: null, actualizadoMs: Date.now(), puntos: 0,
             retornoId: id, recojo: actual.origen || "", destino: actual.destino || "",
-            recojoPos: actual.recojoPos || null, pasajeroContacto: actual.contacto || "", fase: null,
+            recojoPos: actual.recojoPos || null, destinoPos: actual.destinoPos || null, pasajeroContacto: actual.contacto || "", fase: null,
             horario: String(actual.horaContacto || "").split("•")[0].trim(), pasajero: actual.empresa || "", notas: actual.notas || ""
           });
           tx.update(refRet, { estado: "asignado", unidadAsignada: num, servicioId: refSrv.id });

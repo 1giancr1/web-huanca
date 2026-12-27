@@ -437,33 +437,22 @@
               <span class="w-3 h-3 rounded-full bg-[#082022]"></span>
             </div>
             <div class="flex-1 space-y-3 min-w-0">
+              <!-- Cada botón abre el buscador de lugares (selector-lugar.js) -->
               <div>
                 <label class="etiqueta">Punto de recojo</label>
-                <select id="retOrigenSelect" class="campo">
-                  <option value="Garita Mina Antapaccay">Garita Mina Antapaccay</option>
-                  <option value="Campamento Tintaya / Coroccohuayco">Campamento Tintaya / Coroccohuayco</option>
-                  <option value="Plaza de Armas Espinar">Plaza de Armas Espinar</option>
-                  <option value="Terminal Terrestre Espinar">Terminal Terrestre Espinar</option>
-                  <option value="Aeropuerto Velasco Astete (Cusco)">Aeropuerto Velasco Astete (Cusco)</option>
-                  <option value="OTRO">Otro punto de recojo...</option>
-                </select>
-                <input id="retOrigenCustom" type="text" placeholder="Escribe la dirección o punto exacto" class="hidden mt-2 campo" />
-                <button id="btnMiUbicacion" type="button" class="mt-2 w-full flex items-center justify-center gap-1.5 py-2 rounded-xl border border-dashed border-[#14504f]/50 text-[#14504f] text-[11px] font-bold hover:bg-[#f2f8f7] transition">
-                  <svg class="w-3.5 h-3.5"><use href="#i-pin"/></svg> Usar mi ubicación actual (recojo exacto)
+                <button id="btnElegirOrigen" type="button" class="campo w-full text-left flex items-center gap-2">
+                  <svg class="w-4 h-4 shrink-0 text-[#14504f]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                  <span id="txtOrigen" class="min-w-0 truncate text-slate-400">¿Dónde te recogemos?</span>
                 </button>
-                <p id="txtMiUbicacion" class="hidden mt-1 text-[10px] font-semibold"></p>
+                <p id="txtOrigenDet" class="hidden mt-1 text-[10px] font-semibold text-emerald-700"></p>
               </div>
               <div>
                 <label class="etiqueta">Destino</label>
-                <select id="retDestinoSelect" class="campo">
-                  <option value="Plaza de Armas Espinar">Plaza de Armas Espinar</option>
-                  <option value="Garita Mina Antapaccay">Garita Mina Antapaccay</option>
-                  <option value="Campamento Tintaya / Coroccohuayco">Campamento Tintaya / Coroccohuayco</option>
-                  <option value="Cusco Ciudad / Aeropuerto">Cusco Ciudad / Aeropuerto</option>
-                  <option value="Arequipa Ciudad">Arequipa Ciudad</option>
-                  <option value="OTRO">Otro destino...</option>
-                </select>
-                <input id="retDestinoCustom" type="text" placeholder="Escribe tu destino" class="hidden mt-2 campo" />
+                <button id="btnElegirDestino" type="button" class="campo w-full text-left flex items-center gap-2">
+                  <svg class="w-4 h-4 shrink-0 text-[#14504f]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                  <span id="txtDestino" class="min-w-0 truncate text-slate-400">¿Hacia dónde vamos?</span>
+                </button>
+                <p id="txtDestinoDet" class="hidden mt-1 text-[10px] font-semibold text-emerald-700"></p>
               </div>
             </div>
           </div>
@@ -623,6 +612,7 @@
       isFirebaseConfigured, EMPRESA_CONFIG, cargarFlota, generarTicket, estaBloqueada,
       refOperacion, normalizarOperacion, linkWhatsapp, avisarWhatsapp
     } from "./firebase-config.js";
+    import { elegirLugar } from "./selector-lugar.js";
 
     const params = new URLSearchParams(window.location.search);
     const unidadParam = (params.get("unidad") || params.get("u") || "").trim();
@@ -806,37 +796,28 @@
     // -----------------------------------------------------------------------
     // PESTAÑA 1: SOLICITAR RETORNO / MOVILIDAD
     // -----------------------------------------------------------------------
-    const retOrigenSelect = document.getElementById("retOrigenSelect");
-    const retOrigenCustom = document.getElementById("retOrigenCustom");
-    const retDestinoSelect = document.getElementById("retDestinoSelect");
-    const retDestinoCustom = document.getElementById("retDestinoCustom");
     const retHorarioTipo = document.getElementById("retHorarioTipo");
     const boxHoraProgramada = document.getElementById("boxHoraProgramada");
 
-    retOrigenSelect.addEventListener("change", () => {
-      retOrigenCustom.classList.toggle("hidden", retOrigenSelect.value !== "OTRO");
+    // Recojo y destino con el buscador de lugares: { texto, pos } (pos = punto exacto en el mapa, si lo hay)
+    let lugarOrigen = null, lugarDestino = null;
+    function pintarLugar(cual) {
+      const l = cual === "origen" ? lugarOrigen : lugarDestino;
+      const txt = document.getElementById(cual === "origen" ? "txtOrigen" : "txtDestino");
+      const det = document.getElementById(cual === "origen" ? "txtOrigenDet" : "txtDestinoDet");
+      txt.textContent = l ? l.texto : (cual === "origen" ? "¿Dónde te recogemos?" : "¿Hacia dónde vamos?");
+      txt.classList.toggle("text-slate-400", !l);
+      txt.classList.toggle("font-bold", !!l);
+      det.classList.toggle("hidden", !l);
+      if (l) det.textContent = l.pos && !l.pos.aprox ? "✓ Punto exacto en el mapa" : l.pos ? "✓ Lugar conocido en el mapa" : "El conductor lo buscará por el nombre";
+    }
+    document.getElementById("btnElegirOrigen").addEventListener("click", async () => {
+      const l = await elegirLugar({ titulo: "¿Dónde te recogemos?" });
+      if (l) { lugarOrigen = l; pintarLugar("origen"); if (!lugarDestino) document.getElementById("btnElegirDestino").click(); }
     });
-
-    // Ubicación exacta de recojo (opcional): el chofer navega directo a este punto
-    let recojoPos = null;
-    document.getElementById("btnMiUbicacion").addEventListener("click", () => {
-      const txt = document.getElementById("txtMiUbicacion");
-      const btnUb = document.getElementById("btnMiUbicacion");
-      txt.classList.remove("hidden");
-      if (!("geolocation" in navigator)) { txt.className = "mt-1 text-[10px] font-semibold text-rose-600"; txt.textContent = "Tu celular no permite compartir la ubicación."; return; }
-      txt.className = "mt-1 text-[10px] font-semibold text-slate-500"; txt.textContent = "Buscando tu ubicación…";
-      navigator.geolocation.getCurrentPosition((p) => {
-        recojoPos = { lat: Math.round(p.coords.latitude * 1e6) / 1e6, lng: Math.round(p.coords.longitude * 1e6) / 1e6, acc: Math.round(p.coords.accuracy) };
-        txt.className = "mt-1 text-[10px] font-semibold text-emerald-700";
-        txt.textContent = `✓ Ubicación lista (precisión ±${recojoPos.acc} m). El conductor llegará a este punto.`;
-        btnUb.classList.add("bg-[#f2f8f7]");
-      }, () => {
-        txt.className = "mt-1 text-[10px] font-semibold text-rose-600";
-        txt.textContent = "No diste permiso para usar tu ubicación. Igual puedes pedir la movilidad con el punto de recojo elegido.";
-      }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 30000 });
-    });
-    retDestinoSelect.addEventListener("change", () => {
-      retDestinoCustom.classList.toggle("hidden", retDestinoSelect.value !== "OTRO");
+    document.getElementById("btnElegirDestino").addEventListener("click", async () => {
+      const l = await elegirLugar({ titulo: "¿Hacia dónde vamos?" });
+      if (l) { lugarDestino = l; pintarLugar("destino"); }
     });
     retHorarioTipo.addEventListener("change", () => {
       boxHoraProgramada.classList.toggle("hidden", retHorarioTipo.value !== "PROGRAMADO");
@@ -846,8 +827,8 @@
       const errEl = document.getElementById("retError");
       errEl.classList.add("hidden");
 
-      const origen = retOrigenSelect.value === "OTRO" ? retOrigenCustom.value.trim() : retOrigenSelect.value;
-      const destino = retDestinoSelect.value === "OTRO" ? retDestinoCustom.value.trim() : retDestinoSelect.value;
+      const origen = lugarOrigen ? lugarOrigen.texto : "";
+      const destino = lugarDestino ? lugarDestino.texto : "";
       const whatsapp = document.getElementById("retWhatsapp").value.replace(/\D/g, "");
       const empresa = document.getElementById("retEmpresa").value.trim() || "Pasajero Web";
       const pasajeros = document.getElementById("retPasajeros").value;
@@ -885,8 +866,9 @@
         empresa: `${empresa} (${pasajeros})`,
         pasajeros,
         notas,
-        // Punto exacto de recojo si el pasajero compartió su ubicación (para la navegación del chofer)
-        recojoPos: recojoPos || null,
+        // Puntos en el mapa (si los hay) para la navegación del chofer
+        recojoPos: lugarOrigen && lugarOrigen.pos ? lugarOrigen.pos : null,
+        destinoPos: lugarDestino && lugarDestino.pos ? lugarDestino.pos : null,
         estado: "pendiente",
         unidadAsignada: "",
         fechaTexto: new Date().toLocaleString("es-PE"),
@@ -952,9 +934,8 @@
     });
 
     document.getElementById("btnNuevoRetorno").addEventListener("click", () => {
-      recojoPos = null;
-      document.getElementById("txtMiUbicacion").classList.add("hidden");
-      document.getElementById("btnMiUbicacion").classList.remove("bg-[#f2f8f7]");
+      lugarOrigen = null; lugarDestino = null;
+      pintarLugar("origen"); pintarLugar("destino");
       document.getElementById("exitoRetornoBody").classList.add("hidden");
       document.getElementById("formRetornoBody").classList.remove("hidden");
     });

@@ -638,7 +638,7 @@ async function iniciarServicio(asignado) {
       nuevo = {
         id: asignado.id, token: asignado.token, unidadId: unidad.id, unidadNumero: unidad.numero, placa: unidad.placa, chofer: unidad.chofer, inicioMs: ahora, puntos: 0,
         // Datos del viaje para la navegación: primero al recojo, luego al destino
-        recojo: asignado.recojo || "", destino: asignado.destino || "", recojoPos: asignado.recojoPos || null,
+        recojo: asignado.recojo || "", destino: asignado.destino || "", recojoPos: asignado.recojoPos || null, destinoPos: asignado.destinoPos || null,
         pasajero: asignado.pasajero || "", pasajeroContacto: asignado.pasajeroContacto || "", fase: "recojo"
       };
       await updateDoc(doc(db, "servicios", asignado.id), {
