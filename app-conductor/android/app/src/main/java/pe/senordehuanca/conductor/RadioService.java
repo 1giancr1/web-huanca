@@ -43,6 +43,8 @@ import java.util.ArrayDeque;
  */
 public class RadioService extends Service {
     static final String PREFS = "radio_fondo";
+    /** true cuando la página de la app ya está escuchando la radio (la avisa radio.js) */
+    static volatile boolean paginaEscucha = false;
     static final String ACCION_APAGAR = "pe.senordehuanca.conductor.RADIO_APAGAR";
     private static final String CANAL = "radio_empresa";
     private static final int ID_NOTIF = 4107;
@@ -108,7 +110,7 @@ public class RadioService extends Service {
                     DocumentSnapshot d = c.getDocument();
                     String de = d.getString("de");
                     if (de != null && de.equals(miId)) continue;          // los propios no suenan
-                    if (MainActivity.visible) continue;                   // con la app abierta suena la pantalla
+                    if (MainActivity.visible && paginaEscucha) continue;  // con la app abierta (y en turno) suena la pantalla
                     Long ms = d.getLong("ms");
                     if (ms != null && System.currentTimeMillis() - ms > 120000) continue; // muy antiguos (llegaron tarde)
                     cola.add(d.getId());

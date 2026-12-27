@@ -141,6 +141,8 @@ async function aplicarFondo() {
     if (fondoQuerido) {
       const r = await RF.iniciar({ projectId: firebaseConfig.projectId, apiKey: firebaseConfig.apiKey, appId: firebaseConfig.appId, miId: yo.id, etiqueta: yo.etiqueta || "" });
       fondoActivo = !!(r && r.activa);
+      // Avisa al servicio que esta pantalla ya escucha (con la app a la vista suena aquí, no doble)
+      try { await RF.pagina({ escucha: true }); } catch (e) {}
     } else {
       await RF.detener();
       fondoActivo = false;

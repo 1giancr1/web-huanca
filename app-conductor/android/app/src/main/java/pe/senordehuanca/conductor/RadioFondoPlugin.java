@@ -74,6 +74,13 @@ public class RadioFondoPlugin extends Plugin {
     @PluginMethod
     public void estado(PluginCall call) { call.resolve(estadoActual()); }
 
+    // La página avisa si ya está escuchando (para que no suene doble ni se pierdan mensajes)
+    @PluginMethod
+    public void pagina(PluginCall call) {
+        RadioService.paginaEscucha = Boolean.TRUE.equals(call.getBoolean("escucha", false));
+        call.resolve();
+    }
+
     // Para que Android no "duerma" la radio cuando el celular está quieto mucho rato
     @PluginMethod
     public void pedirSinRestriccionBateria(PluginCall call) {
