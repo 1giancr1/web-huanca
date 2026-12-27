@@ -7,7 +7,12 @@
 //   radioAudio/{id} → { audio (base64), mime }                   (se descarga solo al escuchar)
 // Se activa solo: en el portal del conductor al ingresar la unidad (evento "sh:unidad"),
 // en gerencia al entrar con la clave (evento "sh:gerencia").
-import { db, collection, doc, setDoc, getDoc, getDocs, deleteDoc, onSnapshot, query, where, orderBy, limit } from "./firebase-config.js";
+import { db, collection, doc, setDoc, getDoc, getDocs, deleteDoc, onSnapshot, query, where, orderBy, limit, firebaseConfig } from "./firebase-config.js";
+
+// En la app de Android: radio en segundo plano (servicio nativo RadioService).
+// Con la app cerrada o la pantalla apagada suena el servicio; con la app a la vista, esta página.
+const RF = (window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" && window.Capacitor.isNativePlatform()
+  && window.Capacitor.Plugins && window.Capacitor.Plugins.RadioFondo) || null;
 
 const DIA = 24 * 3600 * 1000;
 const MAX_S = 30;           // duración máxima de un mensaje
@@ -98,6 +103,14 @@ function crear() {
       <span>Reproducir los mensajes automáticamente</span>
       <input id="radioAuto" type="checkbox" class="w-5 h-5 accent-[#082022]" />
     </label>
+    ${RF ? `
+    <div class="px-4 py-2 border-b border-slate-100 space-y-1.5">
+      <label class="flex items-center justify-between gap-2 text-xs font-bold">
+        <span>Escuchar con la app cerrada<span class="block text-[10px] font-semibold text-slate-500">Queda una notificación «Radio encendida»</span></span>
+        <input id="radioFondo" type="checkbox" class="w-5 h-5 accent-[#082022]" />
+      </label>
+      <button id="radioBateria" type="button" class="hidden w-full text-left text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">⚠️ Para que la radio no se duerma con el celular quieto, toca aquí y elige «Permitir»</button>
+    </div>` : ""}
     <div id="radioLista" class="flex-1 overflow-y-auto px-3 py-2 space-y-1.5 min-h-[120px]"></div>
     <div class="px-4 pt-2 border-t border-slate-100 flex flex-col items-center gap-1.5" style="padding-bottom:calc(env(safe-area-inset-bottom,0px) + 30px)">
       <p id="radioMsg" class="text-[11px] font-semibold text-slate-500 text-center min-h-[16px]">Mantén presionado para hablar</p>
@@ -110,6 +123,40 @@ function crear() {
   $("radioAuto").checked = auto;
   $("radioAuto").addEventListener("change", () => { auto = $("radioAuto").checked; guardarPref("sh_radio_auto", auto); if (!auto) { cola = []; } desbloquearAudio(); });
   conectarPtt($("radioPtt"), false);
+  if (RF) {
+    $("radioFondo").checked = fondoQuerido;
+    $("radioFondo").addEventListener("change", () => { fondoQuerido = $("radioFondo").checked; guardarPref("sh_radio_fondo", fondoQuerido); aplicarFondo(); });
+    $("radioBateria").addEventListener("click", async () => { try { await RF.pedirSinRestriccionBateria(); } catch (e) {} });
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) revisarFondo(); });
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Radio en segundo plano (solo en la app de Android)
+// ---------------------------------------------------------------------------
+let fondoQuerido = leerPref("sh_radio_fondo", true), fondoActivo = false;
+async function aplicarFondo() {
+  if (!RF || !yo) return;
+  try {
+    if (fondoQuerido) {
+      const r = await RF.iniciar({ projectId: firebaseConfig.projectId, apiKey: firebaseConfig.apiKey, appId: firebaseConfig.appId, miId: yo.id, etiqueta: yo.etiqueta || "" });
+      fondoActivo = !!(r && r.activa);
+    } else {
+      await RF.detener();
+      fondoActivo = false;
+    }
+  } catch (e) { fondoActivo = false; aviso("No se pudo encender la radio en segundo plano."); }
+  revisarFondo();
+}
+async function revisarFondo() {
+  if (!RF) return;
+  try {
+    const r = await RF.estado();
+    fondoActivo = !!r.activa;
+    const b = $("radioBateria");
+    if (b) b.classList.toggle("hidden", !fondoActivo || !!r.sinRestriccionBateria);
+    if ($("radioFondo")) $("radioFondo").checked = fondoQuerido && fondoActivo;
+  } catch (e) {}
 }
 
 function abrirPanel() { desbloquearAudio(); panelAbierto = true; $("radioPanel").classList.remove("hidden"); noOidos = 0; pintarNoOidos(); pintarLista(); }
@@ -331,6 +378,8 @@ function escuchar() {
       if (c.type !== "added") return;
       const m = { id: c.doc.id, ...c.doc.data() };
       if (!yo || m.de === yo.id || m.ms < inicioMs - 5000) return;   // los propios y los antiguos no suenan solos
+      // En la app, con la pantalla oculta suena el servicio de fondo (y lo que llegó atrasado ya sonó ahí)
+      if (RF && fondoActivo && (document.hidden || Date.now() - m.ms > 20000)) return;
       if (!panelAbierto) { noOidos++; pintarNoOidos(); }
       if (auto && !cola.includes(m.id)) { cola.push(m.id); }
       if (navigator.vibrate) navigator.vibrate(60);
@@ -352,7 +401,7 @@ function iniciar(nuevoYo) {
   const cambio = !yo || yo.id !== nuevoYo.id;
   yo = nuevoYo;
   crear();
-  if (cambio) { cola = []; detener(); escuchar(); }
+  if (cambio) { cola = []; detener(); escuchar(); if (RF && yo.id !== "central") aplicarFondo(); }
 }
 document.addEventListener("sh:unidad", (e) => {
   const u = e.detail || {};
