@@ -55,7 +55,7 @@ module.exports = async function handler(req, res) {
       }
       const vistos = new Set();
       const ordenar = arr => arr.map(l => ({ ...l, dist: Math.round(distancia(ESPINAR, l)) })).sort((a, b) => a.dist - b.dist);
-      const lugares = [...ordenar(cerca), ...ordenar(lejos)].filter(l => {
+      const lugares = [...ordenar(cerca), ...ordenar(lejos)].filter(l => l.dist <= 500000).filter(l => {
         const k = `${l.lat.toFixed(4)},${l.lng.toFixed(4)}`;
         if (vistos.has(k)) return false;
         vistos.add(k); return true;

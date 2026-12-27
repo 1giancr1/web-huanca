@@ -142,6 +142,8 @@ function abrirPantalla(titulo) {
   crear();
   $("slTitulo").textContent = titulo;
   $("slBuscar").value = "";
+  $("slLimpiar").classList.add("hidden");
+  resultados = []; buscando = false; errorBusqueda = false;
   raiz.classList.remove("hidden");
   document.body.style.overflow = "hidden";
   modoLista();
