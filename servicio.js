@@ -251,15 +251,8 @@ function navegar() {
     if (av && av.fueraM > tolerancia) { if (++fueraN >= 2) asegurarRuta(true); }
     else fueraN = 0;
   }
-  // Llegada automática al punto de recojo
-  if (srv.fase === "recojo" && o.pos && !srv.llegadaAuto) {
-    const d = distancia(ultimaPos, o.pos);
-    const limite = o.pos.aprox ? LLEGADA_APROX_M : LLEGADA_M;
-    // También cuenta como llegada estar al final del camino marcado (el punto puede estar dentro de un local o patio)
-    const finDeRuta = !!(ruta && ruta.fase === "recojo" && av && av.faltaM <= 30 && d <= 150);
-    if ((d <= limite || finDeRuta) && (ultimaPos.acc == null || ultimaPos.acc <= 80)) cercaN++; else cercaN = 0;
-    if (cercaN >= 2) { srv.llegadaAuto = true; llegue(); }
-  }
+  // La llegada la marca el conductor con «Ya llegué», que solo aparece cerca del punto (pintarPanelNav).
+  // (Antes se marcaba sola a LLEGADA_M; se dejó al botón para que el aviso al pasajero sea a propósito.)
 }
 
 async function cambiarFase(fase) {
@@ -515,7 +508,15 @@ function resumenRuta() {
 function pintarPanelNav(o, punto) {
   const panel = $("navPanel");
   if (!panel) return;
-  const clave = `${srv.fase}|${srv.waLlego || ""}|${errorRuta}|${!!ruta}|${marcandoPunto}`;
+  // "Ya llegué" solo aparece cerca del punto de recojo (150 m, más si el GPS es impreciso o el punto es de referencia)
+  const umbral = Math.max(punto && punto.aprox ? 250 : 150, ultimaPos && ultimaPos.acc ? Math.min(ultimaPos.acc * 2, 300) : 0);
+  const distRecojo = srv.fase === "recojo" && punto && ultimaPos ? distancia(ultimaPos, punto) : null;
+  const cerca = distRecojo !== null && distRecojo <= umbral;
+  if (cerca && !srv.avisoCercaDado) {
+    srv.avisoCercaDado = true; guardar(CLAVE, srv);
+    if (navigator.vibrate) navigator.vibrate([120, 80, 120]);
+  }
+  const clave = `${srv.fase}|${srv.waLlego || ""}|${errorRuta}|${!!ruta}|${marcandoPunto}|${cerca}`;
   if (clave !== panelDibujado) {
     panelDibujado = clave;
     const pasoN = { recojo: 1, en_punto: 2, destino: 3 }[srv.fase] || 1;
@@ -538,8 +539,10 @@ function pintarPanelNav(o, punto) {
         <p id="navResumen" class="text-xs font-semibold text-slate-600"></p>
         ${nombrePasajero() ? `<p class="text-[11px] text-slate-500">Pasajero: ${esc(nombrePasajero())}</p>` : ""}
         ${respaldo}
-        <button type="button" data-nav="llegue" class="w-full py-3 rounded-xl bg-white border border-slate-300 text-[#082022] font-bold text-sm">Ya llegué al punto de recojo</button>
-        <p class="text-[10px] text-slate-500 text-center">Al llegar se marca solo y el pasajero recibe un WhatsApp.</p>`;
+        ${cerca ? `
+        <button type="button" data-nav="llegue" class="w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm shadow-lg shadow-emerald-600/25">Ya llegué · avisar al pasajero</button>
+        <p class="text-[10px] text-emerald-700 font-semibold text-center">Estás en el punto de recojo. Al tocar, el pasajero recibe un WhatsApp de que llegaste.</p>`
+        : `<p class="text-[10px] text-slate-500 text-center">El botón «Ya llegué» aparecerá cuando estés a menos de ${Math.round(umbral / 10) * 10} m del punto de recojo.</p>`}`;
     } else if (srv.fase === "en_punto") {
       const msg = `Hola${nombrePasajero() ? " " + nombrePasajero() : ""}, soy ${srv.chofer} de Señor de Huanca. Ya llegué al punto de recojo (${srv.recojo}). Unidad #${srv.unidadNumero}, placa ${srv.placa}.`;
       const wa = srv.waLlego === "ok"
