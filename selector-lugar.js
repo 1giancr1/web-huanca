@@ -35,26 +35,22 @@ function describir(p) {
     .filter((x, i, a) => x && a.indexOf(x) === i && x !== nombre);
   return { nombre, detalle: zona.slice(0, 3).join(" · ") };
 }
+// La búsqueda pasa por nuestro servidor (/api/lugares), que consulta OpenStreetMap
 async function buscarEnMapa(q) {
-  const r = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&lat=${ESPINAR.lat}&lon=${ESPINAR.lng}&limit=12`);
+  const r = await fetch(`/api/lugares?q=${encodeURIComponent(q)}`);
   const j = await r.json();
+  if (!j.ok) throw new Error(j.motivo || "busqueda");
   const vistos = new Set();
-  return (j.features || [])
-    .filter(f => f.properties && f.properties.countrycode === "PE")
-    .map(f => {
-      const d = describir(f.properties);
-      const pos = { lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0] };
-      return { ...d, pos, dist: distancia(ESPINAR, pos) };
-    })
+  return (j.lugares || [])
+    .map(l => ({ ...describir(l), pos: { lat: l.lat, lng: l.lng } }))
     .filter(x => { const k = normal(x.nombre + "|" + x.detalle); if (!x.nombre || vistos.has(k)) return false; vistos.add(k); return true; })
-    .sort((a, b) => a.dist - b.dist)
     .slice(0, 8);
 }
 async function nombreDelPunto(pos) {
   try {
-    const r = await fetch(`https://photon.komoot.io/reverse?lat=${pos.lat}&lon=${pos.lng}`);
+    const r = await fetch(`/api/lugares?lat=${pos.lat.toFixed(6)}&lng=${pos.lng.toFixed(6)}`);
     const j = await r.json();
-    const p = j.features && j.features[0] && j.features[0].properties;
+    const p = j.ok && j.lugar;
     if (!p) return "";
     const d = describir(p);
     return [d.nombre, p.city || p.county].filter((x, i, a) => x && a.indexOf(x) === i).join(", ");
@@ -107,7 +103,7 @@ function crear() {
       </div>
       <div class="relative mt-2.5">
         <svg viewBox="0 0 24 24" class="w-4.5 h-4.5 w-[18px] h-[18px] absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        <input id="slBuscar" type="search" autocomplete="off" enterkeyhint="search"
+        <input id="slBuscar" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"
           class="w-full rounded-2xl bg-[#f2f6f5] border border-slate-200 pl-10 pr-10 py-3 text-sm font-semibold outline-none focus:border-[#14504f] focus:bg-white"
           placeholder="Busca una calle, lugar o empresa" />
         <button id="slLimpiar" type="button" aria-label="Borrar" class="hidden absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-slate-200 text-slate-600 text-sm font-bold">×</button>
