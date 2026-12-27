@@ -13,11 +13,41 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     body { font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif; }
+
+    /* Menú: barra que se desliza en el celular, lista lateral en la computadora */
+    .tabBtn { display: flex; align-items: center; gap: .55rem; flex-shrink: 0; padding: .55rem .8rem; border-radius: .85rem; font-size: .78rem; font-weight: 600; color: #cfe0dc; white-space: nowrap; transition: background-color .15s, color .15s; }
+    .tabBtn:hover { background: rgba(255,255,255,.08); color: #fff; }
+    .tabBtn.activo { background: #c5b496; color: #082022; font-weight: 800; }
+    .navIco { font-size: .95rem; line-height: 1; }
+    .navCnt { margin-left: auto; min-width: 1.25rem; height: 1.25rem; padding: 0 .35rem; border-radius: 9999px; background: #e11d48; color: #fff; font-size: .65rem; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; }
+    .navCnt.hidden { display: none; }
+    .navCntVerde { background: #059669; }
+    .tabBtn.activo .navCnt { box-shadow: 0 0 0 2px #c5b496; }
+    .navGrupo { display: none; }
+    #navBotones { scrollbar-width: none; }
+    #navBotones::-webkit-scrollbar { display: none; }
+    @media (min-width: 1024px) {
+      .tabBtn { width: 100%; padding: .6rem .8rem; }
+      .navGrupo { display: block; margin: 1rem .8rem .3rem; font-size: .62rem; font-weight: 800; text-transform: uppercase; letter-spacing: .1em; color: rgba(197,180,150,.75); }
+    }
+
+    /* Títulos de bloque y tarjetas del resumen */
+    .tituloBloque { font-size: .78rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: #082022; margin-bottom: .6rem; }
+    .tarjetaRes { display: flex; flex-direction: column; align-items: flex-start; gap: .15rem; text-align: left; background: #fff; border: 1px solid rgba(226,232,240,.9); border-radius: 1.25rem; padding: 1rem; box-shadow: 0 1px 2px rgba(8,32,34,.04); transition: transform .15s, box-shadow .15s, border-color .15s; }
+    .tarjetaRes:hover { transform: translateY(-2px); box-shadow: 0 10px 24px -14px rgba(8,32,34,.35); border-color: #c5b496; }
+    .tarjetaRes.pendiente { border-color: #fda4af; background: #fff1f2; }
+    .tarjetaRes.pendiente .numRes { color: #be123c; }
+    .numRes { font-size: 1.75rem; font-weight: 800; line-height: 1.1; color: #082022; }
+    .tarjetaInfo .numRes { color: #14504f; }
+    .etqRes { font-size: .72rem; font-weight: 700; color: #475569; line-height: 1.25; }
+    .detRes { font-size: .65rem; font-weight: 700; color: #be123c; }
+    .detRes:empty { display: none; }
+
     @media print {
       body { background: #ffffff !important; }
-      #mainApp > *:not(#tabQr) { display: none !important; }
+      #navGerencia, #cabSeccion, .tabPanel:not(#tabQr) { display: none !important; }
       #tabQr { display: block !important; border: none !important; box-shadow: none !important; padding: 0 !important; }
-      #tabQr button { display: none !important; }
+      #tabQr button, #tabQr p { display: none !important; }
     }
   </style>
 </head>
@@ -72,101 +102,192 @@
   <!-- ====================================================================== -->
   <!-- PANEL PRINCIPAL DE GERENCIA                                            -->
   <!-- ====================================================================== -->
-  <div id="mainApp" class="hidden max-w-6xl mx-auto px-4 py-5 space-y-5">
+  <div id="mainApp" class="hidden min-h-screen lg:flex">
 
-    <!-- Cabecera Institucional Verde Bosque -->
-    <header class="bg-[#082022] text-white rounded-3xl p-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4 shadow-xl shadow-[#082022]/15 border border-[#163a3d]">
-      <div class="flex items-center gap-3.5">
-        <a href="./index.html" title="Ir al Inicio"
-           class="w-12 h-12 rounded-2xl overflow-hidden bg-[#0c2b2e] border border-[#c5b496]/35 flex items-center justify-center shrink-0">
-          <img src="./logo.png" alt="Logo"
-               onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
-               class="w-full h-full object-contain" />
+    <!-- ==================================================================== -->
+    <!-- MENÚ: barra superior en el celular, menú lateral en la computadora   -->
+    <!-- ==================================================================== -->
+    <nav id="navGerencia" class="sticky top-0 z-40 bg-[#082022] text-white shadow-lg lg:shadow-none lg:w-64 lg:shrink-0 lg:h-screen lg:overflow-y-auto lg:flex lg:flex-col">
+      <div class="flex items-center gap-3 px-4 pt-3 pb-2 lg:pt-5 lg:pb-4">
+        <a href="./index.html" title="Ir al inicio" class="w-10 h-10 lg:w-11 lg:h-11 rounded-xl overflow-hidden bg-[#0c2b2e] border border-[#c5b496]/35 flex items-center justify-center shrink-0">
+          <img src="./logo.png" alt="Logo" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" class="w-full h-full object-contain" />
           <span style="display:none" class="text-xs font-extrabold text-[#c5b496]">SH</span>
         </a>
-        <div>
-          <div class="flex items-center gap-2">
-            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-            <span class="text-[11px] font-extrabold uppercase tracking-wider text-[#c5b496]">Central En Vivo • SUNAT</span>
-          </div>
-          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white mt-0.5">Señor de Huanca Espinar S.A.C.</h1>
-          <p class="text-xs text-slate-300">Facturación Electrónica, Control de Flota (20 Unidades) y Crédito Fiscal</p>
+        <div class="min-w-0">
+          <p class="text-[10px] font-extrabold uppercase tracking-wider text-[#c5b496] flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>Gerencia · en vivo</p>
+          <p class="text-sm font-extrabold leading-tight truncate">Señor de Huanca Espinar</p>
         </div>
       </div>
 
-      <!-- Controles Financieros Rápidos -->
-      <div class="flex flex-wrap items-center gap-2.5">
-        <div class="bg-white/10 border border-white/15 rounded-2xl px-3.5 py-2 text-xs">
-          <span class="text-[#c5b496] block text-[10px] font-bold uppercase">Retención SAC (%)</span>
-          <input id="inputRetencion" type="number" min="5" max="50" value="22"
-                 class="w-16 bg-transparent font-extrabold text-white text-sm focus:outline-none" />
-        </div>
-        <div class="bg-white/10 border border-white/15 rounded-2xl px-3.5 py-2 text-xs">
-          <span class="text-[#c5b496] block text-[10px] font-bold uppercase">Régimen Renta</span>
-          <select id="selectRegimen" class="bg-[#082022] font-bold text-white text-xs focus:outline-none rounded">
-            <option value="0.01">MYPE (1.0%)</option>
-            <option value="0.015">Especial RER (1.5%)</option>
-          </select>
-        </div>
-        <button id="btnExportarCsv" type="button"
-                class="bg-white hover:bg-[#f4f7f7] text-[#082022] font-extrabold px-4 py-3 rounded-2xl text-xs shadow-sm transition flex items-center gap-1.5">
-          <span>Exportar Excel (.CSV)</span>
-        </button>
-      </div>
-    </header>
+      <div id="navBotones" class="flex lg:flex-col gap-1 overflow-x-auto px-3 pb-3 lg:pb-5 lg:flex-1">
+        <button data-tab="tabInicio" class="tabBtn activo"><span class="navIco">🏠</span>Inicio<span class="navCnt hidden" data-cnt="total"></span></button>
 
-    <!-- Navegación Principal por Pestañas -->
-    <nav class="grid grid-cols-2 md:grid-cols-7 gap-2 bg-white p-1.5 rounded-2xl border border-slate-200/90 shadow-sm">
-      <button data-tab="tabCentral" class="tabBtn py-2.5 px-3 rounded-xl text-xs font-extrabold bg-[#082022] text-white shadow-xs transition">
-        1. Central En Vivo
-      </button>
-      <button data-tab="tabFlota" class="tabBtn py-2.5 px-3 rounded-xl text-xs font-bold text-slate-600 hover:bg-[#f4f7f7] transition">
-        2. Flota (20 Taxis)
-      </button>
-      <button data-tab="tabFiscal" class="tabBtn py-2.5 px-3 rounded-xl text-xs font-bold text-slate-600 hover:bg-[#f4f7f7] transition">
-        3. Crédito Fiscal IGV
-      </button>
-      <button data-tab="tabQr" class="tabBtn py-2.5 px-3 rounded-xl text-xs font-bold text-slate-600 hover:bg-[#f4f7f7] transition">
-        4. Tarjetas QR (20)
-      </button>
-      <button data-tab="tabMetas" class="tabBtn py-2.5 px-3 rounded-xl text-xs font-bold text-slate-600 hover:bg-[#f4f7f7] transition">
-        5. Metas y Ranking 🏆
-      </button>
-      <button data-tab="tabMapa" class="tabBtn py-2.5 px-3 rounded-xl text-xs font-bold text-slate-600 hover:bg-[#f4f7f7] transition">
-        6. Mapa en vivo
-      </button>
-      <button data-tab="tabLugares" class="tabBtn py-2.5 px-3 rounded-xl text-xs font-bold text-slate-600 hover:bg-[#f4f7f7] transition">
-        7. Lugares 📍
-      </button>
+        <p class="navGrupo">Operación diaria</p>
+        <button data-tab="tabMovilidad" class="tabBtn"><span class="navIco">🚕</span>Pedidos de movilidad<span class="navCnt hidden" data-cnt="pedidos"></span></button>
+        <button data-tab="tabMapa" class="tabBtn"><span class="navIco">🗺️</span>Mapa en vivo<span class="navCnt navCntVerde hidden" data-cnt="servicio"></span></button>
+
+        <p class="navGrupo">Facturación</p>
+        <button data-tab="tabFacturas" class="tabBtn"><span class="navIco">🧾</span>Facturas a pasajeros<span class="navCnt hidden" data-cnt="facturas"></span></button>
+        <button data-tab="tabFiscal" class="tabBtn"><span class="navIco">⛽</span>Gastos e impuestos<span class="navCnt hidden" data-cnt="gastos"></span></button>
+
+        <p class="navGrupo">Conductores</p>
+        <button data-tab="tabFlota" class="tabBtn"><span class="navIco">👥</span>Flota y saldos<span class="navCnt hidden" data-cnt="abonos"></span></button>
+        <button data-tab="tabMetas" class="tabBtn"><span class="navIco">🏆</span>Metas y ranking</button>
+
+        <p class="navGrupo">Configuración</p>
+        <button data-tab="tabLugares" class="tabBtn"><span class="navIco">📍</span>Lugares</button>
+        <button data-tab="tabQr" class="tabBtn"><span class="navIco">🔳</span>Tarjetas QR</button>
+
+        <a href="./index.html" class="hidden lg:flex mt-auto items-center gap-2 px-3 py-2 text-[11px] font-semibold text-white/50 hover:text-white">← Volver al inicio del sitio</a>
+      </div>
     </nav>
 
     <!-- ==================================================================== -->
-    <!-- PESTAÑA 1: CENTRAL EN VIVO (RETORNOS Y SOLICITUDES DE FACTURA)       -->
+    <!-- CONTENIDO                                                            -->
     <!-- ==================================================================== -->
-    <div id="tabCentral" class="tabPanel space-y-5">
+    <main class="flex-1 min-w-0 px-4 py-5 lg:px-8 lg:py-7 space-y-5 max-w-6xl">
 
-      <!-- Reservas de Recojo / Retorno -->
-      <div class="bg-amber-50/75 border border-amber-200/90 rounded-3xl p-5 shadow-xs">
-        <div class="flex items-center justify-between mb-3">
-          <div>
-            <h2 class="text-sm font-extrabold text-[#082022] uppercase tracking-wide">Reservas de Recojo / Retorno (QR y WhatsApp)</h2>
-            <p class="text-[11px] text-amber-900/80">Asigna una unidad habilitada a los pasajeros que solicitan movilidad</p>
+      <!-- Título de la sección actual -->
+      <div id="cabSeccion">
+        <h1 id="tituloSeccion" class="text-xl lg:text-2xl font-extrabold tracking-tight text-[#082022]">Inicio</h1>
+        <p id="descSeccion" class="text-xs lg:text-sm text-slate-500 mt-0.5">Resumen de lo que necesita tu atención hoy.</p>
+      </div>
+
+      <!-- ================================================================ -->
+      <!-- INICIO: resumen de pendientes                                    -->
+      <!-- ================================================================ -->
+      <div id="tabInicio" class="tabPanel space-y-5">
+        <div id="resAlerta" class="hidden bg-rose-50 border border-rose-300 rounded-2xl px-4 py-3 text-xs text-rose-800 font-semibold"></div>
+
+        <section>
+          <h2 class="tituloBloque">Por atender</h2>
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <button type="button" data-ir="tabMovilidad" class="tarjetaRes">
+              <span class="text-lg">🚕</span>
+              <span id="resPedidos" class="numRes">0</span>
+              <span class="etqRes">Pedidos de movilidad sin asignar</span>
+            </button>
+            <button type="button" data-ir="tabFacturas" class="tarjetaRes">
+              <span class="text-lg">🧾</span>
+              <span id="resFacturas" class="numRes">0</span>
+              <span class="etqRes">Facturas por atender</span>
+              <span id="resFacturasDet" class="detRes"></span>
+            </button>
+            <button type="button" data-ir="tabFlota" class="tarjetaRes">
+              <span class="text-lg">💵</span>
+              <span id="resAbonos" class="numRes">0</span>
+              <span class="etqRes">Abonos de choferes por aprobar</span>
+            </button>
+            <button type="button" data-ir="tabFiscal" class="tarjetaRes">
+              <span class="text-lg">⛽</span>
+              <span id="resGastos" class="numRes">0</span>
+              <span class="etqRes">Facturas de grifo/taller por revisar</span>
+            </button>
           </div>
-          <span id="badgeRetornos" class="text-xs font-extrabold bg-[#082022] text-[#c5b496] px-3 py-0.5 rounded-full">0</span>
-        </div>
-        <div id="listaRetornos" class="grid md:grid-cols-2 gap-3 text-xs">
-          <p class="text-amber-900/80">Sin reservas de retorno pendientes.</p>
+        </section>
+
+        <section>
+          <h2 class="tituloBloque">Ahora mismo</h2>
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <button type="button" data-ir="tabMapa" class="tarjetaRes tarjetaInfo">
+              <span class="text-lg">🟢</span>
+              <span id="resServicio" class="numRes">0</span>
+              <span class="etqRes">Unidades en servicio</span>
+            </button>
+            <button type="button" data-ir="tabMapa" class="tarjetaRes tarjetaInfo">
+              <span class="text-lg">⏳</span>
+              <span id="resAsignados" class="numRes">0</span>
+              <span class="etqRes">Viajes asignados que aún no inician</span>
+            </button>
+            <button type="button" data-ir="tabFlota" class="tarjetaRes tarjetaInfo">
+              <span class="text-lg">✅</span>
+              <span id="resHabilitadas" class="numRes">0</span>
+              <span class="etqRes">Unidades habilitadas</span>
+            </button>
+            <button type="button" data-ir="tabFlota" class="tarjetaRes tarjetaInfo">
+              <span class="text-lg">⛔</span>
+              <span id="resBloqueadas" class="numRes">0</span>
+              <span class="etqRes">Unidades bloqueadas por deuda</span>
+            </button>
+          </div>
+        </section>
+
+        <section class="bg-white border border-slate-200/90 rounded-3xl p-5 shadow-sm">
+          <h2 class="tituloBloque">¿Qué hago en cada sección?</h2>
+          <div class="grid md:grid-cols-2 gap-x-6 gap-y-2 text-xs text-slate-600">
+            <p><b class="text-[#082022]">🚕 Pedidos de movilidad:</b> asigna una unidad a cada pasajero que pide taxi.</p>
+            <p><b class="text-[#082022]">🗺️ Mapa en vivo:</b> dónde está cada taxi y el recorrido de los viajes.</p>
+            <p><b class="text-[#082022]">🧾 Facturas a pasajeros:</b> constancia, verificación del pago y emisión.</p>
+            <p><b class="text-[#082022]">⛽ Gastos e impuestos:</b> aprueba facturas de grifo/taller; IGV y renta.</p>
+            <p><b class="text-[#082022]">👥 Flota y saldos:</b> deuda de cada chofer, abonos y bloqueos.</p>
+            <p><b class="text-[#082022]">🏆 Metas y ranking:</b> meta del mes, ranking y premios de combustible.</p>
+            <p><b class="text-[#082022]">📍 Lugares:</b> hoteles y puntos que salen primero en el buscador.</p>
+            <p><b class="text-[#082022]">🔳 Tarjetas QR:</b> códigos de cada unidad para imprimir.</p>
+          </div>
+        </section>
+      </div>
+
+      <!-- ================================================================ -->
+      <!-- PEDIDOS DE MOVILIDAD                                             -->
+      <!-- ================================================================ -->
+      <div id="tabMovilidad" class="tabPanel hidden space-y-5">
+        <div class="bg-white border border-slate-200/90 rounded-3xl p-5 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h2 class="tituloBloque mb-0">Pedidos recibidos</h2>
+              <p class="text-[11px] text-slate-500">Elige una unidad habilitada y toca «Asignar». El conductor recibe el viaje en su app y el pasajero su enlace de seguimiento.</p>
+            </div>
+            <span id="badgeRetornos" class="text-xs font-extrabold bg-[#082022] text-[#c5b496] px-3 py-0.5 rounded-full">0</span>
+          </div>
+          <div id="listaRetornos" class="grid md:grid-cols-2 gap-3 text-xs">
+            <p class="text-slate-500">Sin pedidos de movilidad.</p>
+          </div>
         </div>
       </div>
 
-      <!-- Solicitudes de Factura Electrónica -->
-      <div class="bg-white border border-slate-200/90 rounded-3xl p-5 shadow-sm space-y-4">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-          <div class="flex items-center gap-2.5">
-            <h2 class="text-sm font-extrabold text-[#082022] uppercase tracking-wide">Solicitudes de Factura Electrónica (Tiempo Real)</h2>
-            <span id="badgeSolicitudes" class="text-xs font-extrabold bg-[#082022] text-[#c5b496] px-2.5 py-0.5 rounded-full">0</span>
+      <!-- ================================================================ -->
+      <!-- MAPA EN VIVO E HISTORIAL DE RECORRIDOS                           -->
+      <!-- ================================================================ -->
+      <div id="tabMapa" class="tabPanel hidden space-y-5">
+        <div class="grid lg:grid-cols-3 gap-4">
+          <div class="lg:col-span-2 bg-white border border-slate-200/90 rounded-3xl p-3 shadow-sm">
+            <div id="mapaFlota" class="rounded-2xl" style="height: 480px; z-index: 0;"></div>
           </div>
-          <div class="flex flex-wrap gap-1.5 text-[11px] font-bold">
+          <div class="bg-white border border-slate-200/90 rounded-3xl p-4 shadow-sm space-y-3">
+            <div class="flex items-center justify-between">
+              <h2 class="tituloBloque mb-0">Unidades en servicio</h2>
+              <span id="badgeEnServicio" class="text-xs font-extrabold bg-[#082022] text-[#c5b496] px-2.5 py-0.5 rounded-full">0</span>
+            </div>
+            <p class="text-[11px] text-slate-500">Verde: enviando en vivo · Ámbar: sin señal hace más de 1,5 min · Gris: asignado, aún no inicia.</p>
+            <div id="listaEnServicio" class="space-y-2 text-xs max-h-[400px] overflow-y-auto pr-0.5">
+              <p class="text-slate-500">Ninguna unidad en servicio ahora.</p>
+            </div>
+          </div>
+        </div>
+        <div class="bg-white border border-slate-200/90 rounded-3xl p-5 shadow-sm space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="tituloBloque mb-0">Historial de viajes</h2>
+            <span id="txtRecorridoSel" class="text-[11px] font-semibold text-slate-500"></span>
+          </div>
+          <div id="listaHistorialServicios" class="space-y-2 text-xs">
+            <p class="text-slate-500">Todavía no hay servicios terminados.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- ================================================================ -->
+      <!-- FACTURAS A PASAJEROS                                             -->
+      <!-- ================================================================ -->
+      <div id="tabFacturas" class="tabPanel hidden space-y-5">
+        <div class="bg-white border border-slate-200/90 rounded-3xl p-5 shadow-sm space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div class="flex items-center gap-2.5">
+              <h2 class="tituloBloque mb-0">Solicitudes de factura</h2>
+              <span id="badgeSolicitudes" class="text-xs font-extrabold bg-[#082022] text-[#c5b496] px-2.5 py-0.5 rounded-full">0</span>
+            </div>
+          </div>
+          <p class="text-[11px] text-slate-500">Pasos: <b>1.</b> enviar constancia de recepción → <b>2.</b> verificar el pago → <b>3.</b> emitir la factura. Filtra por estado:</p>
+          <div class="flex flex-wrap gap-1.5 text-[11px] font-bold -mt-2">
             <button type="button" data-sol-filtro="todas" class="gerFiltroSolBtn px-3 py-1.5 rounded-xl bg-[#082022] text-white transition">Todas</button>
             <button type="button" data-sol-filtro="pendiente" class="gerFiltroSolBtn px-3 py-1.5 rounded-xl bg-[#f4f7f7] text-slate-600 hover:bg-slate-200/70 transition">Sin Constancia</button>
             <button type="button" data-sol-filtro="constancia_enviada" class="gerFiltroSolBtn px-3 py-1.5 rounded-xl bg-[#f4f7f7] text-slate-600 hover:bg-slate-200/70 transition">Constancia Enviada</button>
@@ -174,221 +295,214 @@
             <button type="button" data-sol-filtro="emitida" class="gerFiltroSolBtn px-3 py-1.5 rounded-xl bg-[#f4f7f7] text-slate-600 hover:bg-slate-200/70 transition">Emitidas</button>
             <button type="button" data-sol-filtro="rechazada" class="gerFiltroSolBtn px-3 py-1.5 rounded-xl bg-[#f4f7f7] text-slate-600 hover:bg-slate-200/70 transition">Rechazadas</button>
           </div>
-        </div>
-        <div id="alertaVerificacion" class="hidden bg-rose-50 border border-rose-300 rounded-2xl px-4 py-3 text-xs text-rose-800 font-semibold"></div>
-        <div id="listaSolicitudes" class="space-y-3">
-          <p class="text-xs text-slate-500">Esperando solicitudes desde los códigos QR o conductores...</p>
-        </div>
-      </div>
-    </div>
-
-    <!-- ==================================================================== -->
-    <!-- PESTAÑA 2: CONTROL DE FLOTA (20 UNIDADES)                            -->
-    <!-- ==================================================================== -->
-    <div id="tabFlota" class="tabPanel hidden bg-white border border-slate-200/90 rounded-3xl p-5 shadow-sm">
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
-        <div>
-          <h2 class="text-sm font-extrabold text-[#082022] uppercase tracking-wide">Control de Flota y Saldos de Choferes</h2>
-          <p class="text-xs text-slate-500">Bloqueo automático: deuda mayor a S/ 100 o deuda con más de 7 días sin pagar. Saldo negativo = la empresa le debe al chofer.</p>
+          <div id="alertaVerificacion" class="hidden bg-rose-50 border border-rose-300 rounded-2xl px-4 py-3 text-xs text-rose-800 font-semibold"></div>
+          <div id="listaSolicitudes" class="space-y-3">
+            <p class="text-xs text-slate-500">Esperando solicitudes desde los códigos QR o conductores...</p>
+          </div>
         </div>
       </div>
 
-      <!-- Abonos reportados por los choferes, pendientes de aprobación -->
-      <div class="bg-sky-50/70 border border-sky-200 rounded-2xl p-4 mb-4 space-y-2.5">
-        <div class="flex items-center justify-between">
-          <h3 class="text-xs font-extrabold text-[#082022] uppercase tracking-wide">Abonos reportados por choferes (por aprobar)</h3>
-          <span id="badgeAbonosPend" class="text-xs font-extrabold bg-[#082022] text-[#c5b496] px-2.5 py-0.5 rounded-full">0</span>
+      <!-- ================================================================ -->
+      <!-- GASTOS E IMPUESTOS (CRÉDITO FISCAL IGV)                          -->
+      <!-- ================================================================ -->
+      <div id="tabFiscal" class="tabPanel hidden space-y-5">
+        <div class="bg-white border border-slate-200/90 rounded-3xl p-5 shadow-sm">
+          <h2 class="tituloBloque">Facturas de grifo y taller de los choferes</h2>
+          <p class="text-[11px] text-slate-500 -mt-1.5 mb-3">Aprueba solo las que estén a nombre de la empresa: cuentan para el crédito fiscal y para la meta de cada chofer.</p>
+          <div id="listaGastos" class="space-y-2.5 text-xs">
+            <p class="text-slate-500">Aún no se han registrado facturas de combustible o taller.</p>
+          </div>
         </div>
-        <div id="listaAbonosPend" class="space-y-2 text-xs">
-          <p class="text-slate-500">No hay abonos pendientes.</p>
-        </div>
-      </div>
-      <div class="overflow-x-auto">
-        <table class="w-full text-left text-xs">
-          <thead class="bg-[#f4f7f7] text-[#082022] uppercase text-[11px] font-extrabold">
-            <tr>
-              <th class="p-3 rounded-l-xl">Unidad</th>
-              <th class="p-3">Conductor / Placa</th>
-              <th class="p-3">Yape Chofer</th>
-              <th class="p-3">Saldo</th>
-              <th class="p-3">Estado</th>
-              <th class="p-3 rounded-r-xl text-right">Acción</th>
-            </tr>
-          </thead>
-          <tbody id="tablaFlotaBody" class="divide-y divide-slate-100"></tbody>
-        </table>
-      </div>
-    </div>
 
-    <!-- ==================================================================== -->
-    <!-- PESTAÑA 3: CRÉDITO FISCAL IGV Y GASTOS DE FLOTA                      -->
-    <!-- ==================================================================== -->
-    <div id="tabFiscal" class="tabPanel hidden space-y-5">
-      <div class="grid md:grid-cols-4 gap-3.5">
-        <div class="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs">
-          <span class="text-[11px] text-slate-500 font-bold uppercase">Total Facturado (Ventas)</span>
-          <div id="kpiVentas" class="text-xl font-extrabold text-[#082022] mt-1">S/ 0.00</div>
-          <span id="kpiIgvVentas" class="text-xs text-slate-500 font-medium">IGV Cobrado: S/ 0.00</span>
-        </div>
-        <div class="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs">
-          <span class="text-[11px] text-slate-500 font-bold uppercase">Facturas Grifo/Taller (aprobadas)</span>
-          <div id="kpiCompras" class="text-xl font-extrabold text-emerald-700 mt-1">S/ 0.00</div>
-          <span id="kpiIgvCompras" class="text-xs text-emerald-700 font-semibold">Crédito Fiscal: S/ 0.00</span>
-        </div>
-        <div class="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs">
-          <span class="text-[11px] text-slate-500 font-bold uppercase">IGV Neto a SUNAT</span>
-          <div id="kpiIgvNeto" class="text-xl font-extrabold text-amber-700 mt-1">S/ 0.00</div>
-          <span id="kpiSaldoFavor" class="text-xs text-slate-500 font-medium">Saldo a favor: S/ 0.00</span>
-        </div>
-        <div class="bg-[#082022] text-white rounded-2xl p-4 shadow-md border border-[#194347]">
-          <span class="text-[11px] text-[#c5b496] font-bold uppercase">Renta Mensual + Retención</span>
-          <div id="kpiRenta" class="text-xl font-extrabold text-white mt-1">S/ 0.00</div>
-          <span id="kpiGananciaNeta" class="text-xs text-emerald-300 font-semibold">Ganancia SAC estimada: S/ 0.00</span>
+        <section>
+          <h2 class="tituloBloque">Resumen de impuestos</h2>
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-3.5">
+            <div class="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs">
+              <span class="text-[11px] text-slate-500 font-bold uppercase">Total Facturado (Ventas)</span>
+              <div id="kpiVentas" class="text-xl font-extrabold text-[#082022] mt-1">S/ 0.00</div>
+              <span id="kpiIgvVentas" class="text-xs text-slate-500 font-medium">IGV Cobrado: S/ 0.00</span>
+            </div>
+            <div class="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs">
+              <span class="text-[11px] text-slate-500 font-bold uppercase">Facturas Grifo/Taller (aprobadas)</span>
+              <div id="kpiCompras" class="text-xl font-extrabold text-emerald-700 mt-1">S/ 0.00</div>
+              <span id="kpiIgvCompras" class="text-xs text-emerald-700 font-semibold">Crédito Fiscal: S/ 0.00</span>
+            </div>
+            <div class="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs">
+              <span class="text-[11px] text-slate-500 font-bold uppercase">IGV Neto a SUNAT</span>
+              <div id="kpiIgvNeto" class="text-xl font-extrabold text-amber-700 mt-1">S/ 0.00</div>
+              <span id="kpiSaldoFavor" class="text-xs text-slate-500 font-medium">Saldo a favor: S/ 0.00</span>
+            </div>
+            <div class="bg-[#082022] text-white rounded-2xl p-4 shadow-md border border-[#194347]">
+              <span class="text-[11px] text-[#c5b496] font-bold uppercase">Renta Mensual + Retención</span>
+              <div id="kpiRenta" class="text-xl font-extrabold text-white mt-1">S/ 0.00</div>
+              <span id="kpiGananciaNeta" class="text-xs text-emerald-300 font-semibold">Ganancia SAC estimada: S/ 0.00</span>
+            </div>
+          </div>
+        </section>
+
+        <div class="bg-white border border-slate-200/90 rounded-3xl p-5 shadow-sm">
+          <h2 class="tituloBloque">Ajustes de cálculo</h2>
+          <p class="text-[11px] text-slate-500 -mt-1.5 mb-3">La retención se aplica a las facturas que emitas y al cálculo de la ganancia; el régimen, a la renta mensual.</p>
+          <div class="flex flex-wrap items-end gap-3">
+            <label class="text-xs">
+              <span class="block text-[11px] font-bold uppercase text-slate-600 mb-1">Retención SAC (%)</span>
+              <input id="inputRetencion" type="number" min="5" max="50" value="22"
+                     class="w-28 rounded-xl bg-[#f8fafa] border border-slate-300 px-3 py-2.5 font-extrabold text-[#082022] text-sm focus:outline-none focus:border-[#082022]" />
+            </label>
+            <label class="text-xs">
+              <span class="block text-[11px] font-bold uppercase text-slate-600 mb-1">Régimen de renta</span>
+              <select id="selectRegimen" class="rounded-xl bg-[#f8fafa] border border-slate-300 px-3 py-2.5 font-bold text-[#082022] text-xs focus:outline-none focus:border-[#082022]">
+                <option value="0.01">MYPE (1.0%)</option>
+                <option value="0.015">Especial RER (1.5%)</option>
+              </select>
+            </label>
+            <button id="btnExportarCsv" type="button"
+                    class="bg-[#082022] hover:bg-[#0e3336] text-white font-extrabold px-4 py-2.5 rounded-xl text-xs shadow-sm transition">
+              Exportar a Excel (.CSV)
+            </button>
+          </div>
         </div>
       </div>
 
-      <div class="bg-white border border-slate-200/90 rounded-3xl p-5 shadow-sm">
-        <h3 class="text-sm font-extrabold text-[#082022] uppercase tracking-wide mb-3">Comprobantes de Combustible y Mantenimiento Registrados por Choferes</h3>
-        <div id="listaGastos" class="space-y-2.5 text-xs">
-          <p class="text-slate-500">Aún no se han registrado facturas de combustible o taller.</p>
-        </div>
-      </div>
-    </div>
-
-    <!-- ==================================================================== -->
-    <!-- PESTAÑA 4: TARJETAS QR OFICIALES POR UNIDAD (01 - 20)                -->
-    <!-- ==================================================================== -->
-    <div id="tabQr" class="tabPanel hidden bg-white border border-slate-200/90 rounded-3xl p-5 shadow-sm space-y-4">
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <div>
-          <h2 class="text-sm font-extrabold text-[#082022] uppercase tracking-wide">Códigos QR Oficiales por Unidad (01 al 20)</h2>
-          <p class="text-xs text-slate-500">Cada QR apunta automáticamente a tu portal web con el número de unidad asignado.</p>
-        </div>
-        <button onclick="window.print()" type="button" class="bg-[#082022] hover:bg-[#0e3336] text-white font-extrabold px-4 py-2.5 rounded-xl text-xs shadow-sm transition">
-          Imprimir Tarjetas QR
-        </button>
-      </div>
-      <div id="gridQrs" class="grid grid-cols-2 sm:grid-cols-4 gap-4"></div>
-    </div>
-
-    <!-- ==================================================================== -->
-    <!-- PESTAÑA 6: MAPA EN VIVO DE LA FLOTA E HISTORIAL DE RECORRIDOS        -->
-    <!-- ==================================================================== -->
-    <div id="tabMapa" class="tabPanel hidden space-y-5">
-      <div class="grid lg:grid-cols-3 gap-4">
-        <div class="lg:col-span-2 bg-white border border-slate-200/90 rounded-3xl p-3 shadow-sm">
-          <div id="mapaFlota" class="rounded-2xl" style="height: 480px; z-index: 0;"></div>
-        </div>
-        <div class="bg-white border border-slate-200/90 rounded-3xl p-4 shadow-sm space-y-3">
+      <!-- ================================================================ -->
+      <!-- FLOTA Y SALDOS DE CHOFERES                                       -->
+      <!-- ================================================================ -->
+      <div id="tabFlota" class="tabPanel hidden space-y-5">
+        <!-- Abonos reportados por los choferes, pendientes de aprobación -->
+        <div class="bg-sky-50/70 border border-sky-200 rounded-3xl p-5 space-y-2.5">
           <div class="flex items-center justify-between">
-            <h2 class="text-sm font-extrabold text-[#082022] uppercase tracking-wide">Unidades en servicio</h2>
-            <span id="badgeEnServicio" class="text-xs font-extrabold bg-[#082022] text-[#c5b496] px-2.5 py-0.5 rounded-full">0</span>
+            <h2 class="tituloBloque mb-0">Abonos por aprobar</h2>
+            <span id="badgeAbonosPend" class="text-xs font-extrabold bg-[#082022] text-[#c5b496] px-2.5 py-0.5 rounded-full">0</span>
           </div>
-          <p class="text-[11px] text-slate-500">Verde: enviando en vivo · Ámbar: sin señal hace más de 1,5 min · Gris: asignado, aún no inicia.</p>
-          <div id="listaEnServicio" class="space-y-2 text-xs max-h-[400px] overflow-y-auto pr-0.5">
-            <p class="text-slate-500">Ninguna unidad en servicio ahora.</p>
+          <p class="text-[11px] text-slate-500">Pagos de deuda que reportaron los choferes. Revisa que el dinero haya llegado antes de aprobar.</p>
+          <div id="listaAbonosPend" class="space-y-2 text-xs">
+            <p class="text-slate-500">No hay abonos pendientes.</p>
+          </div>
+        </div>
+
+        <div class="bg-white border border-slate-200/90 rounded-3xl p-5 shadow-sm">
+          <h2 class="tituloBloque">Unidades y saldos</h2>
+          <p class="text-[11px] text-slate-500 -mt-1.5 mb-3">Bloqueo automático: deuda mayor a S/ 100 o deuda con más de 7 días sin pagar. Saldo negativo = la empresa le debe al chofer.</p>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-[#f4f7f7] text-[#082022] uppercase text-[11px] font-extrabold">
+                <tr>
+                  <th class="p-3 rounded-l-xl">Unidad</th>
+                  <th class="p-3">Conductor / Placa</th>
+                  <th class="p-3">Yape Chofer</th>
+                  <th class="p-3">Saldo</th>
+                  <th class="p-3">Estado</th>
+                  <th class="p-3 rounded-r-xl text-right">Acción</th>
+                </tr>
+              </thead>
+              <tbody id="tablaFlotaBody" class="divide-y divide-slate-100"></tbody>
+            </table>
           </div>
         </div>
       </div>
-      <div class="bg-white border border-slate-200/90 rounded-3xl p-5 shadow-sm space-y-3">
-        <div class="flex items-center justify-between">
-          <h2 class="text-sm font-extrabold text-[#082022] uppercase tracking-wide">Historial de servicios</h2>
-          <span id="txtRecorridoSel" class="text-[11px] font-semibold text-slate-500"></span>
-        </div>
-        <div id="listaHistorialServicios" class="space-y-2 text-xs">
-          <p class="text-slate-500">Todavía no hay servicios terminados.</p>
-        </div>
-      </div>
-    </div>
 
-    <!-- ==================================================================== -->
-    <!-- PESTAÑA 7: LUGARES DE LA EMPRESA (los llena lugares-gerencia.js)      -->
-    <!-- ==================================================================== -->
-    <div id="tabLugares" class="tabPanel hidden space-y-5"></div>
+      <!-- ================================================================ -->
+      <!-- METAS, PREMIOS Y RANKING DE CONDUCTORES                          -->
+      <!-- ================================================================ -->
+      <div id="tabMetas" class="tabPanel hidden space-y-5">
 
-    <!-- ==================================================================== -->
-    <!-- PESTAÑA 5: METAS, PREMIOS Y RANKING DE CONDUCTORES                   -->
-    <!-- ==================================================================== -->
-    <div id="tabMetas" class="tabPanel hidden space-y-5">
+        <!-- Ranking del mes -->
+        <div class="bg-white border border-slate-200/90 rounded-3xl p-5 shadow-sm space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="tituloBloque mb-0">Ranking de conductores</h2>
+              <p class="text-[11px] text-slate-500">Puntos: 1 por cada S/ 10 en viajes facturados (emitidos) + 1 por cada S/ 10 en facturas de grifo/taller aprobadas. Para ser "Conductor del mes" hay que estar al día.</p>
+            </div>
+            <input id="mesRanking" type="month" class="rounded-xl bg-[#f8fafa] border border-slate-300 px-3 py-2 text-xs font-bold text-[#082022]" />
+          </div>
 
-      <!-- Reglas del programa -->
-      <div class="bg-white border border-slate-200/90 rounded-3xl p-5 shadow-sm space-y-3">
-        <div>
-          <h2 class="text-sm font-extrabold text-[#082022] uppercase tracking-wide">Reglas de la meta mensual</h2>
-          <p class="text-xs text-slate-500">Cuentan solo las facturas de grifo/taller a nombre de la empresa que tú apruebas en la pestaña 3.</p>
-        </div>
-        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
-          <label class="space-y-1">
-            <span class="block text-[11px] font-bold uppercase text-slate-600">Meta mensual (S/)</span>
-            <input id="cfgMeta" type="number" min="1" step="1" class="w-full rounded-xl bg-[#f8fafa] border border-slate-300 px-3 py-2.5 font-extrabold text-[#082022]" />
-          </label>
-          <label class="space-y-1">
-            <span class="block text-[11px] font-bold uppercase text-slate-600">Premio (S/ combustible)</span>
-            <input id="cfgPremio" type="number" min="1" step="1" class="w-full rounded-xl bg-[#f8fafa] border border-slate-300 px-3 py-2.5 font-extrabold text-[#082022]" />
-          </label>
-          <label class="space-y-1">
-            <span class="block text-[11px] font-bold uppercase text-slate-600">Días para canjear</span>
-            <input id="cfgDias" type="number" min="1" step="1" class="w-full rounded-xl bg-[#f8fafa] border border-slate-300 px-3 py-2.5 font-extrabold text-[#082022]" />
-          </label>
-          <label class="flex items-center gap-2 pt-5 font-bold text-[#082022]">
-            <input id="cfgAlDia" type="checkbox" class="w-4 h-4 accent-[#082022]" />
-            Exigir estar al día para cobrar
-          </label>
-        </div>
-        <div class="flex flex-wrap items-center gap-3">
-          <button id="btnGuardarPrograma" type="button" class="bg-[#082022] hover:bg-[#0e3336] text-white font-extrabold px-4 py-2.5 rounded-xl text-xs">Guardar reglas</button>
-          <span id="cfgMsg" class="text-[11px] font-bold text-emerald-700"></span>
-          <span id="cfgRentabilidad" class="text-[11px] text-slate-500"></span>
-        </div>
-      </div>
+          <div id="destacadosRanking" class="grid md:grid-cols-3 gap-3 text-xs"></div>
 
-      <!-- Ranking del mes -->
-      <div class="bg-white border border-slate-200/90 rounded-3xl p-5 shadow-sm space-y-4">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-[#f4f7f7] text-[#082022] uppercase text-[11px] font-extrabold">
+                <tr>
+                  <th class="p-3 rounded-l-xl">#</th>
+                  <th class="p-3">Conductor</th>
+                  <th class="p-3 text-right">Viajes</th>
+                  <th class="p-3 text-right">Facturado viajes</th>
+                  <th class="p-3">Grifo/Taller aprobado (meta)</th>
+                  <th class="p-3 text-right">Puntos</th>
+                  <th class="p-3 rounded-r-xl">Estado</th>
+                </tr>
+              </thead>
+              <tbody id="tablaRankingBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-3 pt-1">
+            <button id="btnGenerarPremios" type="button" class="bg-amber-500 hover:bg-amber-400 text-[#082022] font-extrabold px-4 py-2.5 rounded-xl text-xs">Generar premios del mes seleccionado</button>
+            <span id="premiosMsg" class="text-[11px] font-bold text-slate-600">Hazlo cuando el mes termine y hayas revisado todos los comprobantes.</span>
+          </div>
+        </div>
+
+        <!-- Premios -->
+        <div class="bg-white border border-slate-200/90 rounded-3xl p-5 shadow-sm space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="tituloBloque mb-0">Premios generados</h2>
+            <span id="badgePremios" class="text-xs font-extrabold bg-[#082022] text-[#c5b496] px-2.5 py-0.5 rounded-full">0</span>
+          </div>
+          <p class="text-[11px] text-slate-500">El chofer muestra el código en el grifo aliado. Márcalo como canjeado cuando el grifo te cobre (la factura del grifo debe salir a nombre de la empresa).</p>
+          <div id="listaPremios" class="space-y-2 text-xs">
+            <p class="text-slate-500">Todavía no hay premios.</p>
+          </div>
+        </div>
+
+        <!-- Reglas del programa (se cambian poco: al final) -->
+        <div class="bg-white border border-slate-200/90 rounded-3xl p-5 shadow-sm space-y-3">
           <div>
-            <h2 class="text-sm font-extrabold text-[#082022] uppercase tracking-wide">Ranking de conductores</h2>
-            <p class="text-xs text-slate-500">Puntos: 1 por cada S/ 10 en viajes facturados (emitidos) + 1 por cada S/ 10 en facturas de grifo/taller aprobadas. Para ser "Conductor del mes" hay que estar al día.</p>
+            <h2 class="tituloBloque mb-0">Reglas de la meta mensual</h2>
+            <p class="text-[11px] text-slate-500">Cuentan solo las facturas de grifo/taller a nombre de la empresa que apruebas en «Gastos e impuestos».</p>
           </div>
-          <input id="mesRanking" type="month" class="rounded-xl bg-[#f8fafa] border border-slate-300 px-3 py-2 text-xs font-bold text-[#082022]" />
-        </div>
-
-        <div id="destacadosRanking" class="grid md:grid-cols-3 gap-3 text-xs"></div>
-
-        <div class="overflow-x-auto">
-          <table class="w-full text-left text-xs">
-            <thead class="bg-[#f4f7f7] text-[#082022] uppercase text-[11px] font-extrabold">
-              <tr>
-                <th class="p-3 rounded-l-xl">#</th>
-                <th class="p-3">Conductor</th>
-                <th class="p-3 text-right">Viajes</th>
-                <th class="p-3 text-right">Facturado viajes</th>
-                <th class="p-3">Grifo/Taller aprobado (meta)</th>
-                <th class="p-3 text-right">Puntos</th>
-                <th class="p-3 rounded-r-xl">Estado</th>
-              </tr>
-            </thead>
-            <tbody id="tablaRankingBody" class="divide-y divide-slate-100"></tbody>
-          </table>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-3 pt-1">
-          <button id="btnGenerarPremios" type="button" class="bg-amber-500 hover:bg-amber-400 text-[#082022] font-extrabold px-4 py-2.5 rounded-xl text-xs">Generar premios del mes seleccionado</button>
-          <span id="premiosMsg" class="text-[11px] font-bold text-slate-600">Hazlo cuando el mes termine y hayas revisado todos los comprobantes.</span>
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+            <label class="space-y-1">
+              <span class="block text-[11px] font-bold uppercase text-slate-600">Meta mensual (S/)</span>
+              <input id="cfgMeta" type="number" min="1" step="1" class="w-full rounded-xl bg-[#f8fafa] border border-slate-300 px-3 py-2.5 font-extrabold text-[#082022]" />
+            </label>
+            <label class="space-y-1">
+              <span class="block text-[11px] font-bold uppercase text-slate-600">Premio (S/ combustible)</span>
+              <input id="cfgPremio" type="number" min="1" step="1" class="w-full rounded-xl bg-[#f8fafa] border border-slate-300 px-3 py-2.5 font-extrabold text-[#082022]" />
+            </label>
+            <label class="space-y-1">
+              <span class="block text-[11px] font-bold uppercase text-slate-600">Días para canjear</span>
+              <input id="cfgDias" type="number" min="1" step="1" class="w-full rounded-xl bg-[#f8fafa] border border-slate-300 px-3 py-2.5 font-extrabold text-[#082022]" />
+            </label>
+            <label class="flex items-center gap-2 pt-5 font-bold text-[#082022]">
+              <input id="cfgAlDia" type="checkbox" class="w-4 h-4 accent-[#082022]" />
+              Exigir estar al día para cobrar
+            </label>
+          </div>
+          <div class="flex flex-wrap items-center gap-3">
+            <button id="btnGuardarPrograma" type="button" class="bg-[#082022] hover:bg-[#0e3336] text-white font-extrabold px-4 py-2.5 rounded-xl text-xs">Guardar reglas</button>
+            <span id="cfgMsg" class="text-[11px] font-bold text-emerald-700"></span>
+            <span id="cfgRentabilidad" class="text-[11px] text-slate-500"></span>
+          </div>
         </div>
       </div>
 
-      <!-- Premios -->
-      <div class="bg-white border border-slate-200/90 rounded-3xl p-5 shadow-sm space-y-3">
-        <div class="flex items-center justify-between">
-          <h2 class="text-sm font-extrabold text-[#082022] uppercase tracking-wide">Premios generados</h2>
-          <span id="badgePremios" class="text-xs font-extrabold bg-[#082022] text-[#c5b496] px-2.5 py-0.5 rounded-full">0</span>
+      <!-- ================================================================ -->
+      <!-- LUGARES DE LA EMPRESA (los llena lugares-gerencia.js)            -->
+      <!-- ================================================================ -->
+      <div id="tabLugares" class="tabPanel hidden space-y-5"></div>
+
+      <!-- ================================================================ -->
+      <!-- TARJETAS QR OFICIALES POR UNIDAD (01 - 20)                       -->
+      <!-- ================================================================ -->
+      <div id="tabQr" class="tabPanel hidden bg-white border border-slate-200/90 rounded-3xl p-5 shadow-sm space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <p class="text-xs text-slate-500">Cada QR abre el portal del pasajero con el número de su unidad. Imprímelos y pégalos dentro de cada taxi.</p>
+          <button onclick="window.print()" type="button" class="bg-[#082022] hover:bg-[#0e3336] text-white font-extrabold px-4 py-2.5 rounded-xl text-xs shadow-sm transition">
+            Imprimir Tarjetas QR
+          </button>
         </div>
-        <p class="text-[11px] text-slate-500">El chofer muestra el código en el grifo aliado. Márcalo como canjeado cuando el grifo te cobre (la factura del grifo debe salir a nombre de la empresa).</p>
-        <div id="listaPremios" class="space-y-2 text-xs">
-          <p class="text-slate-500">Todavía no hay premios.</p>
-        </div>
+        <div id="gridQrs" class="grid grid-cols-2 sm:grid-cols-4 gap-4"></div>
       </div>
-    </div>
+    </main>
   </div>
 
   <!-- ====================================================================== -->
@@ -582,16 +696,70 @@
       generarGridQRs();
     });
 
+    // ---------------------------------------------------------------------
+    // Menú de secciones
+    // ---------------------------------------------------------------------
+    const SECCIONES = {
+      tabInicio: ["Inicio", "Resumen de lo que necesita tu atención hoy."],
+      tabMovilidad: ["Pedidos de movilidad", "Asigna una unidad habilitada a cada pasajero que pide taxi."],
+      tabMapa: ["Mapa en vivo", "Dónde está cada unidad en servicio y el recorrido de los viajes terminados."],
+      tabFacturas: ["Facturas a pasajeros", "Solicitudes de factura electrónica: constancia, verificación del pago y emisión."],
+      tabFiscal: ["Gastos e impuestos", "Facturas de grifo y taller de los choferes, IGV y renta del mes."],
+      tabFlota: ["Flota y saldos", "Deuda de cada chofer, abonos por aprobar y unidades bloqueadas."],
+      tabMetas: ["Metas y ranking", "Ranking de conductores, premios de combustible y reglas de la meta mensual."],
+      tabLugares: ["Lugares", "Hoteles, campamentos y puntos que salen primero en el buscador del pasajero."],
+      tabQr: ["Tarjetas QR", "Códigos QR de cada unidad para imprimir y pegar en el taxi."]
+    };
     document.querySelectorAll(".tabBtn").forEach(btn => {
       btn.addEventListener("click", () => {
-        document.querySelectorAll(".tabBtn").forEach(b => {
-          b.className = "tabBtn py-2.5 px-3 rounded-xl text-xs font-bold text-slate-600 hover:bg-[#f4f7f7] transition";
-        });
-        btn.className = "tabBtn py-2.5 px-3 rounded-xl text-xs font-extrabold bg-[#082022] text-white shadow-xs transition";
-        document.querySelectorAll(".tabPanel").forEach(p => p.classList.add("hidden"));
-        document.getElementById(btn.dataset.tab).classList.remove("hidden");
+        const id = btn.dataset.tab;
+        document.querySelectorAll(".tabBtn").forEach(b => b.classList.toggle("activo", b === btn));
+        document.querySelectorAll(".tabPanel").forEach(p => p.classList.toggle("hidden", p.id !== id));
+        const [titulo, desc] = SECCIONES[id] || ["", ""];
+        document.getElementById("tituloSeccion").textContent = titulo;
+        document.getElementById("descSeccion").textContent = desc;
+        btn.scrollIntoView({ block: "nearest", inline: "center" });
+        window.scrollTo({ top: 0 });
       });
     });
+    // Las tarjetas del inicio llevan a su sección
+    document.querySelectorAll("[data-ir]").forEach(t => t.addEventListener("click", () => {
+      document.querySelector(`.tabBtn[data-tab="${t.dataset.ir}"]`)?.click();
+    }));
+
+    // Resumen del inicio y contadores del menú (solo muestra; no cambia datos)
+    function actualizarResumen() {
+      const pedidos = retornos.filter(r => r.estado !== "asignado").length;
+      const sinConstancia = solicitudes.filter(s => (s.estado || "pendiente") === "pendiente").length;
+      const porVerificar = solicitudes.filter(s => s.estado === "pago_por_verificar").length;
+      const facturas = sinConstancia + porVerificar;
+      const abonosPend = abonos.filter(a => a.estado === "pendiente").length;
+      const gastosPend = gastos.filter(g => estadoGasto(g) === "por_revisar").length;
+      const enServicio = servicios.filter(s => s.estado === "activo").length;
+      const asignados = servicios.filter(s => s.estado === "asignado").length;
+      const bloqueadas = unidades.filter(u => estaBloqueada(u)).length;
+      const poner = (id, n) => { const e = document.getElementById(id); if (e) e.textContent = n; };
+      poner("resPedidos", pedidos); poner("resFacturas", facturas); poner("resAbonos", abonosPend); poner("resGastos", gastosPend);
+      poner("resServicio", enServicio); poner("resAsignados", asignados);
+      poner("resBloqueadas", bloqueadas); poner("resHabilitadas", unidades.length - bloqueadas);
+      poner("resFacturasDet", porVerificar ? `${porVerificar} pago(s) por verificar` : "");
+      [["resPedidos", pedidos], ["resFacturas", facturas], ["resAbonos", abonosPend], ["resGastos", gastosPend]].forEach(([id, n]) => {
+        document.getElementById(id)?.closest(".tarjetaRes")?.classList.toggle("pendiente", n > 0);
+      });
+      const cnt = { pedidos, facturas, gastos: gastosPend, abonos: abonosPend, servicio: enServicio, total: pedidos + facturas + abonosPend + gastosPend };
+      document.querySelectorAll(".navCnt[data-cnt]").forEach(c => {
+        const n = cnt[c.dataset.cnt] || 0;
+        c.textContent = n > 99 ? "99+" : n;
+        c.classList.toggle("hidden", !n);
+      });
+      // Pagos atrasados (misma regla que la alerta de Facturas)
+      const atrasadas = solicitudes.filter(s => s.estado === "pago_por_verificar" && horasDesde(s) > EMPRESA_CONFIG.horasAlertaVerificacion).length;
+      const al = document.getElementById("resAlerta");
+      if (al) {
+        al.textContent = atrasadas ? `⚠️ ${atrasadas} pago(s) a la cuenta de la empresa llevan más de ${EMPRESA_CONFIG.horasAlertaVerificacion} h sin verificar. Revísalos en «Facturas a pasajeros».` : "";
+        al.classList.toggle("hidden", !atrasadas);
+      }
+    }
 
     document.querySelectorAll(".gerFiltroSolBtn").forEach(btn => {
       btn.addEventListener("click", () => {
@@ -689,6 +857,7 @@
     }
 
     function renderRetornos() {
+      actualizarResumen();
       const cont = document.getElementById("listaRetornos");
       document.getElementById("badgeRetornos").textContent = retornos.length;
       if (!retornos.length) {
@@ -789,6 +958,7 @@
     const unidadDe = id => unidades.find(u => u.id === id);
 
     function renderSolicitudes() {
+      actualizarResumen();
       const cont = document.getElementById("listaSolicitudes");
       document.getElementById("badgeSolicitudes").textContent = solicitudes.length;
 
@@ -1114,6 +1284,7 @@
     // FLOTA, SALDOS, ABONOS E HISTORIAL
     // =====================================================================
     function renderFlota() {
+      actualizarResumen();
       const tbody = document.getElementById("tablaFlotaBody");
       tbody.innerHTML = unidades.map(u => {
         const eb = estadoBloqueo(u);
@@ -1227,6 +1398,7 @@
 
     // ---- Abonos reportados por el chofer ----
     function renderAbonosPendientes() {
+      actualizarResumen();
       const pend = abonos.filter(a => a.estado === "pendiente");
       document.getElementById("badgeAbonosPend").textContent = pend.length;
       const cont = document.getElementById("listaAbonosPend");
@@ -1314,6 +1486,7 @@
     };
 
     function renderGastos() {
+      actualizarResumen();
       const cont = document.getElementById("listaGastos");
       if (!gastos.length) {
         cont.innerHTML = `<p class="text-slate-500">Aún no se han registrado facturas de combustible o taller.</p>`;
@@ -1779,6 +1952,7 @@
     }
 
     function renderMapaFlota(encuadrar) {
+      actualizarResumen();
       const vivos = servicios.filter(s => s.estado === "activo" || s.estado === "asignado")
         .sort((a, b) => String(a.unidadNumero).localeCompare(String(b.unidadNumero)));
       document.getElementById("badgeEnServicio").textContent = vivos.filter(s => s.estado === "activo").length;
