@@ -35,6 +35,8 @@
     .campo { width: 100%; border-radius: .85rem; background: #fff; border: 1.5px solid #dde5e3; padding: .72rem .85rem; font-size: .8rem; font-weight: 600; color: #082022; transition: border-color .2s, box-shadow .2s; }
     .campo:focus { outline: none; border-color: #14504f; box-shadow: 0 0 0 4px rgba(20,80,79,.12); }
     .campo::placeholder { color: #9aa8b3; font-weight: 500; }
+    /* En iPhone, un campo con letra menor a 16px hace zoom al tocarlo y la pantalla queda ampliada */
+    @media (hover: none), (max-width: 640px) { input.campo, select.campo, textarea.campo { font-size: 16px; } }
     .etiqueta { display: flex; align-items: center; gap: .35rem; font-size: .7rem; font-weight: 700; color: #475569; margin-bottom: .35rem; text-transform: uppercase; letter-spacing: .04em; }
     .etiqueta svg { width: 14px; height: 14px; color: #14504f; }
     .paso { background: #fff; border: 1px solid #e3e9e8; border-radius: 1.25rem; padding: 1rem; box-shadow: 0 1px 2px rgba(8,32,34,.04); transition: box-shadow .25s, border-color .25s; }

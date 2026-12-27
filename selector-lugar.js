@@ -90,11 +90,21 @@ const ICONOS = {
   texto: '<svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7V5h16v2M9 19h6M12 5v14"/></svg>'
 };
 
+function ajustarAlto() {
+  if (!raiz) return;
+  raiz.style.height = (window.visualViewport ? window.visualViewport.height : window.innerHeight) + "px";
+  if (mapa) mapa.invalidateSize();
+}
+
 function crear() {
   if (raiz) return;
   raiz = document.createElement("div");
   raiz.id = "selectorLugar";
-  raiz.className = "hidden fixed inset-0 z-[4000] bg-white flex flex-col text-[#082022]";
+  raiz.className = "hidden fixed inset-x-0 top-0 z-[4000] bg-white flex flex-col text-[#082022] overflow-hidden";
+  // Alto de la pantalla visible (en iPhone 100vh incluye la barra de Safari y el botón quedaba escondido)
+  ajustarAlto();
+  window.addEventListener("resize", ajustarAlto);
+  if (window.visualViewport) window.visualViewport.addEventListener("resize", ajustarAlto);
   raiz.innerHTML = `
     <div class="px-3 pb-2.5 border-b border-slate-200 bg-white relative z-[10]" style="padding-top:calc(env(safe-area-inset-top,0px) + 10px)">
       <div class="flex items-center gap-2">
@@ -104,7 +114,7 @@ function crear() {
       <div class="relative mt-2.5">
         <svg viewBox="0 0 24 24" class="w-4.5 h-4.5 w-[18px] h-[18px] absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
         <input id="slBuscar" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"
-          class="w-full rounded-2xl bg-[#f2f6f5] border border-slate-200 pl-10 pr-10 py-3 text-sm font-semibold outline-none focus:border-[#14504f] focus:bg-white"
+          class="w-full rounded-2xl bg-[#f2f6f5] border border-slate-200 pl-10 pr-10 py-3 font-semibold outline-none focus:border-[#14504f] focus:bg-white" style="font-size:16px"
           placeholder="Busca una calle, lugar o empresa" />
         <button id="slLimpiar" type="button" aria-label="Borrar" class="hidden absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-slate-200 text-slate-600 text-sm font-bold">×</button>
       </div>
@@ -146,6 +156,7 @@ function abrirPantalla(titulo) {
   resultados = []; buscando = false; errorBusqueda = false;
   raiz.classList.remove("hidden");
   document.body.style.overflow = "hidden";
+  ajustarAlto();
   modoLista();
   setTimeout(() => $("slBuscar").focus(), 60);
 }
