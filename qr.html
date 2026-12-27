@@ -1012,7 +1012,7 @@
               </div>
             </div>
             ${link && !termino ? `<a href="${link}" class="block text-center py-3 rounded-xl bg-[#082022] text-white text-sm font-bold">Ver mi taxi en vivo</a>
-            <p class="text-[10px] text-emerald-900/70 text-center">También te enviamos este enlace por WhatsApp.</p>` : ""}
+            ${s.wa && s.wa.aceptado && s.wa.aceptado.ok ? `<p class="text-[10px] text-emerald-900/70 text-center">También te enviamos este enlace por WhatsApp.</p>` : ""}` : ""}
           </div>`;
       } else if (est === "cancelado") {
         caja.innerHTML = `<div class="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-left"><p class="text-sm font-extrabold text-slate-700">Pedido cancelado</p><p class="text-[11px] text-slate-500">Si todavía necesitas movilidad, haz un pedido nuevo.</p></div>`;
