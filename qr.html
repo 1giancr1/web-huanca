@@ -814,11 +814,11 @@
       if (l) det.textContent = l.pos && !l.pos.aprox ? "✓ Punto exacto en el mapa" : l.pos ? "✓ Lugar conocido en el mapa" : "El conductor lo buscará por el nombre";
     }
     document.getElementById("btnElegirOrigen").addEventListener("click", async () => {
-      const l = await elegirLugar({ titulo: "¿Dónde te recogemos?" });
+      const l = await elegirLugar({ titulo: "¿Dónde te recogemos?", sugerir: true });
       if (l) { lugarOrigen = l; pintarLugar("origen"); if (!lugarDestino) document.getElementById("btnElegirDestino").click(); }
     });
     document.getElementById("btnElegirDestino").addEventListener("click", async () => {
-      const l = await elegirLugar({ titulo: "¿Hacia dónde vamos?" });
+      const l = await elegirLugar({ titulo: "¿Hacia dónde vamos?", sugerir: true });
       if (l) { lugarDestino = l; pintarLugar("destino"); }
     });
     retHorarioTipo.addEventListener("change", () => {

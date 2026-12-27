@@ -4,8 +4,12 @@
 //   - "Usar mi ubicación actual" y "Elegir en el mapa"
 //   - lugares frecuentes (mina, plaza, terminal, aeropuerto…)
 //   - mapa con un pin fijo al centro para ajustar el punto exacto
-// Uso: const lugar = await elegirLugar({ titulo: "¿Hacia dónde vamos?" });
+//   - lugares propios de la empresa (colección "lugares", los administra gerencia) primero
+//   - si el lugar no aparece, el pasajero puede marcarlo en el mapa → queda como "sugerido" para gerencia
+// Uso: const lugar = await elegirLugar({ titulo: "¿Hacia dónde vamos?", sugerir: true });
 //      → { texto: "Terminal Terrestre de Espinar", pos: { lat, lng } | null }  ó  null si cancela
+//      inicio: { pos, texto } abre directo en el mapa en ese punto (para editar un lugar)
+import { db, collection, query, where, getDocs, addDoc } from "./firebase-config.js";
 
 const ESPINAR = { lat: -14.7924, lng: -71.4127 };
 const FRECUENTES = [
@@ -25,6 +29,36 @@ function distancia(a, b) {
   return 2 * R * Math.asin(Math.sqrt(h));
 }
 const redondear = p => ({ lat: Math.round(p.lat * 1e6) / 1e6, lng: Math.round(p.lng * 1e6) / 1e6 });
+export const TIPOS_LUGAR = { hotel: "Hotel", hospedaje: "Hospedaje", campamento: "Campamento", empresa: "Empresa", garita: "Garita / mina", restaurante: "Restaurante", salud: "Salud", otro: "Otro" };
+// ¿Todas las palabras buscadas están en el texto? ("abel 2" encuentra "Hotel Abel 2")
+export function coincide(texto, q) {
+  const t = normal(texto);
+  return normal(q).split(/\s+/).filter(Boolean).every(p => t.includes(p));
+}
+
+// ---------------------------------------------------------------------------
+// Lugares de la empresa (Firestore). Se cargan al abrir el buscador y se guardan 5 min.
+// ---------------------------------------------------------------------------
+let lugaresEmpresa = [], lugaresCargadosMs = 0;
+async function cargarLugaresEmpresa() {
+  if (!db || Date.now() - lugaresCargadosMs < 300000) return;
+  try {
+    const snap = await getDocs(query(collection(db, "lugares"), where("estado", "==", "activo")));
+    lugaresEmpresa = [];
+    snap.forEach(d => { const x = d.data(); if (x.lat != null && x.lng != null) lugaresEmpresa.push({ id: d.id, ...x }); });
+    lugaresCargadosMs = Date.now();
+    if (raiz && !raiz.classList.contains("hidden") && !enMapa) pintarLista();
+  } catch (e) { /* sin conexión: se usa solo el mapa */ }
+}
+async function guardarSugerencia(nombre, pos) {
+  if (!db) return;
+  try {
+    await addDoc(collection(db, "lugares"), {
+      nombre, tipo: "otro", referencia: "", lat: pos.lat, lng: pos.lng,
+      estado: "sugerido", origen: "pasajero", creadoMs: Date.now(), actualizadoMs: Date.now()
+    });
+  } catch (e) { /* no es imprescindible */ }
+}
 
 // ---------------------------------------------------------------------------
 // Búsqueda (Photon: pensado para buscar mientras se escribe)
@@ -80,6 +114,7 @@ function cargarLeaflet() {
 // Pantalla
 // ---------------------------------------------------------------------------
 let raiz = null, mapa = null, resolver = null, enMapa = false, base = null, nombreActual = "", busquedaN = 0, temporizador = null, nombreN = 0;
+let nombreFijo = null, opciones = {};   // nombreFijo: el pasajero marca en el mapa un lugar que escribió
 const $ = id => document.getElementById(id);
 
 const ICONOS = {
@@ -87,7 +122,9 @@ const ICONOS = {
   mapa: '<svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Z"/><path d="M9 4v14M15 6v14"/></svg>',
   pin: '<svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/></svg>',
   estrella: '<svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z"/></svg>',
-  texto: '<svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7V5h16v2M9 19h6M12 5v14"/></svg>'
+  texto: '<svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7V5h16v2M9 19h6M12 5v14"/></svg>',
+  empresa: '<svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 21V8l8-5 8 5v13"/><path d="M9 21v-6h6v6M9 11h.01M15 11h.01"/></svg>',
+  marcar: '<svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Z"/><path d="M12 7v5M9.5 9.5h5"/></svg>'
 };
 
 function ajustarAlto() {
@@ -143,12 +180,19 @@ function crear() {
   $("slOk").addEventListener("click", () => {
     if (!mapa) return;
     const c = mapa.getCenter();
-    terminar({ texto: nombreActual || `Punto en el mapa (${c.lat.toFixed(5)}, ${c.lng.toFixed(5)})`, pos: redondear({ lat: c.lat, lng: c.lng }) });
+    const pos = redondear({ lat: c.lat, lng: c.lng });
+    if (nombreFijo) {
+      // Lugar que no estaba en el buscador: queda sugerido para que gerencia lo apruebe
+      if (opciones.sugerir) guardarSugerencia(nombreFijo, pos);
+      terminar({ texto: nombreFijo, pos });
+      return;
+    }
+    terminar({ texto: nombreActual || `Punto en el mapa (${c.lat.toFixed(5)}, ${c.lng.toFixed(5)})`, pos });
   });
   $("slGps").addEventListener("click", () => usarMiUbicacion());
 }
 
-function abrirPantalla(titulo) {
+function abrirPantalla(titulo, enfocar = true) {
   crear();
   $("slTitulo").textContent = titulo;
   $("slBuscar").value = "";
@@ -158,7 +202,7 @@ function abrirPantalla(titulo) {
   document.body.style.overflow = "hidden";
   ajustarAlto();
   modoLista();
-  setTimeout(() => $("slBuscar").focus(), 60);
+  if (enfocar) setTimeout(() => $("slBuscar").focus(), 60);
 }
 function terminar(valor) {
   raiz.classList.add("hidden");
@@ -168,7 +212,7 @@ function terminar(valor) {
 }
 
 function modoLista() {
-  enMapa = false;
+  enMapa = false; nombreFijo = null;
   $("slLista").classList.remove("hidden");
   $("slMapaBox").classList.add("hidden");
   $("slConfirmar").classList.add("hidden");
@@ -207,6 +251,7 @@ async function ponerNombre(pos, cerca = false) {
   const n = ++nombreN;
   const nombre = await nombreDelPunto(pos);
   if (n !== nombreN) return;
+  if (nombreFijo) { $("slDir").textContent = nombre ? `${nombreFijo} · cerca de ${nombre}` : nombreFijo; return; }
   nombreActual = nombre ? (cerca ? `Cerca de ${nombre}` : nombre) : "";
   $("slDir").textContent = nombreActual || "Punto elegido en el mapa";
 }
@@ -267,6 +312,12 @@ function pintarLista() {
     html += `<p id="slAvisoGps" class="px-4 text-[11px] font-semibold text-[#14504f]"></p>`;
     html += fila(ICONOS.mapa, "Elegir en el mapa", "Mueve el mapa y pon el pin donde quieras", "mapa", 0);
   }
+  // Lugares de la empresa (los carga gerencia): siempre primero
+  const propios = q ? lugaresEmpresa.filter(l => coincide(`${l.nombre} ${l.referencia || ""} ${TIPOS_LUGAR[l.tipo] || ""}`, q)).slice(0, 8) : [];
+  if (propios.length) {
+    html += `<p class="px-4 pt-4 pb-1 text-[10px] font-bold uppercase tracking-wider text-[#14504f]">Lugares de Señor de Huanca</p>`;
+    html += propios.map(l => fila(ICONOS.empresa, escH(l.nombre), escH([TIPOS_LUGAR[l.tipo], l.referencia].filter(Boolean).join(" · ")), "empresa", lugaresEmpresa.indexOf(l), true)).join("");
+  }
   if (frec.length) {
     html += `<p class="px-4 pt-4 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">Lugares frecuentes</p>`;
     html += frec.map(f => fila(ICONOS.estrella, escH(f.nombre), escH(f.detalle), "frecuente", FRECUENTES.indexOf(f))).join("");
@@ -276,10 +327,13 @@ function pintarLista() {
     if (q.length < 3) html += `<p class="px-4 py-2 text-[12px] text-slate-500">Escribe al menos 3 letras…</p>`;
     else if (buscando) html += `<p class="px-4 py-2 text-[12px] text-slate-500">Buscando «${escH(q)}»…</p>`;
     else if (errorBusqueda) html += `<p class="px-4 py-2 text-[12px] text-rose-600">No se pudo buscar. Revisa tu conexión e inténtalo de nuevo.</p>`;
-    else if (!resultados.length) html += `<p class="px-4 py-2 text-[12px] text-slate-500">No encontramos «${escH(q)}». Prueba con otro nombre o elígelo en el mapa.</p>`;
+    else if (!resultados.length && !propios.length) html += `<p class="px-4 py-2 text-[12px] text-slate-500">No encontramos «${escH(q)}». Márcalo en el mapa y lo agregaremos al buscador.</p>`;
     html += resultados.map((r, i) => fila(ICONOS.pin, escH(r.nombre), escH(r.detalle), "resultado", i)).join("");
-    html += fila(ICONOS.texto, `Usar «${escH(q)}» tal como lo escribí`, "El conductor lo buscará por el nombre", "texto", 0);
-    html += fila(ICONOS.mapa, "Elegir en el mapa", "", "mapa", 0);
+    if (q.length >= 3) {
+      html += `<p class="px-4 pt-4 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">¿No aparece tu lugar?</p>`;
+      html += fila(ICONOS.marcar, `Marcar «${escH(q)}» en el mapa`, "Pon el pin en el lugar; el conductor llegará a ese punto", "marcar", 0, true);
+      html += fila(ICONOS.texto, `Usar «${escH(q)}» sin marcar en el mapa`, "El conductor lo buscará por el nombre", "texto", 0);
+    }
   }
   $("slLista").innerHTML = html;
   $("slLista").querySelectorAll("[data-accion]").forEach(b => b.addEventListener("click", () => elegir(b.dataset.accion, +b.dataset.i)));
@@ -291,13 +345,30 @@ function elegir(accion, i) {
   else if (accion === "texto") terminar({ texto: $("slBuscar").value.trim(), pos: null });
   else if (accion === "frecuente") { const f = FRECUENTES[i]; terminar({ texto: f.nombre, pos: f.pos }); }
   else if (accion === "resultado") { const r = resultados[i]; modoMapa(r.pos, [r.nombre, r.detalle.split(" · ")[0]].filter(Boolean).join(", ")); }
+  else if (accion === "empresa") {
+    const l = lugaresEmpresa[i];
+    modoMapa({ lat: l.lat, lng: l.lng }, l.referencia ? `${l.nombre} (${l.referencia})` : l.nombre);
+  }
+  else if (accion === "marcar") {
+    const nombre = $("slBuscar").value.trim();
+    modoMapa(base || ESPINAR, "", base ? 17 : 15).then(() => {
+      nombreFijo = nombre;
+      $("slDir").textContent = `${nombre} · mueve el mapa hasta el lugar`;
+    });
+  }
 }
 
-export function elegirLugar({ titulo }) {
+// opciones: { titulo, sugerir (guardar lugares nuevos como sugeridos), inicio: { pos, texto } }
+export function elegirLugar(op) {
   return new Promise(ok => {
     if (resolver) resolver(null);
     resolver = ok;
+    opciones = op || {};
     base = null;
-    abrirPantalla(titulo);
+    abrirPantalla(opciones.titulo || "Elige el lugar", !(opciones.inicio && opciones.inicio.pos));
+    cargarLugaresEmpresa();
+    if (opciones.inicio && opciones.inicio.pos) modoMapa(opciones.inicio.pos, opciones.inicio.texto || "", 18);
   });
 }
+// Para que gerencia vea al instante un lugar recién agregado
+export function olvidarLugaresEmpresa() { lugaresCargadosMs = 0; }
