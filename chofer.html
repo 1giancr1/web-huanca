@@ -35,7 +35,7 @@
     .placa-num { color: #0b1f22; font-size: 14px; font-weight: 800; letter-spacing: .08em; padding: 1px 6px 2px; font-family: ui-monospace, 'Courier New', monospace; }
 
     /* Pestañas */
-    .choferTabBtn { border-radius: 1rem; padding: .7rem .4rem .6rem; text-align: center; font-weight: 700; font-size: 11px; transition: all .25s cubic-bezier(.2,.7,.2,1); border: 1px solid transparent; display: flex; flex-direction: column; align-items: center; gap: .3rem; }
+    .choferTabBtn { position: relative; border-radius: 1rem; padding: .7rem .4rem .6rem; text-align: center; font-weight: 700; font-size: 11px; transition: all .25s cubic-bezier(.2,.7,.2,1); border: 1px solid transparent; display: flex; flex-direction: column; align-items: center; gap: .3rem; }
     .choferTabBtn svg { width: 21px; height: 21px; }
     .tab-off { background: #fff; color: #5b6b75; border-color: #e3e9e8; }
     .tab-off:hover { color: #082022; border-color: #c9d6d3; transform: translateY(-1px); }
@@ -159,10 +159,15 @@
       </div>
 
       <!-- NAVEGACIÓN POR PESTAÑAS DEL CONDUCTOR -->
-      <div class="grid grid-cols-3 gap-2">
+      <div class="grid grid-cols-4 gap-2">
         <button type="button" data-chofer-tab="tabTurno" class="choferTabBtn tab-on">
           <svg><use href="#i-volante"/></svg>
           <span>Mi turno</span>
+        </button>
+        <button type="button" data-chofer-tab="tabViajes" class="choferTabBtn tab-off relative">
+          <span class="text-[19px] leading-none">🚕</span>
+          <span>Viajes</span>
+          <span id="viajesBadge" class="hidden absolute -top-1.5 -right-1 min-w-[20px] h-5 px-1 rounded-full bg-rose-600 text-white text-[10px] font-extrabold flex items-center justify-center">0</span>
         </button>
         <button type="button" data-chofer-tab="tabSubirFactura" class="choferTabBtn tab-off">
           <svg><use href="#i-surtidor"/></svg>
@@ -172,6 +177,21 @@
           <svg><use href="#i-trofeo"/></svg>
           <span>Metas</span>
         </button>
+      </div>
+
+      <!-- ================================================================ -->
+      <!-- PESTAÑA VIAJES: PEDIDOS ABIERTOS, EL PRIMERO QUE ACEPTA (viajes.js) -->
+      <!-- ================================================================ -->
+      <div id="tabViajes" class="choferTabPanel hidden space-y-3">
+        <div class="bg-white border border-slate-200/90 rounded-3xl p-4 shadow-sm space-y-3">
+          <div>
+            <h2 class="text-base font-extrabold text-[#082022]">Pedidos de movilidad</h2>
+            <p class="text-[11px] text-slate-500">Pasajeros esperando un taxi. El primero que acepta se lleva el viaje.</p>
+          </div>
+          <p id="viajesAviso" class="hidden text-[11px] font-semibold rounded-xl px-3 py-2 bg-amber-50 border border-amber-200 text-amber-800"></p>
+          <p id="viajesMsg" class="hidden"></p>
+          <div id="viajesLista" class="space-y-2.5"></div>
+        </div>
       </div>
 
       <!-- ================================================================ -->
@@ -1401,7 +1421,7 @@
     function renderUnidad(u) {
       unidadActiva = u;
       // Avisa al módulo de servicio (servicio.js) qué unidad está en turno
-      document.dispatchEvent(new CustomEvent("sh:unidad", { detail: { id: u.id || selectUnidad.value, numero: u.numero, placa: u.placa, chofer: u.chofer, telefono: u.telefono || u.yape || "" } }));
+      document.dispatchEvent(new CustomEvent("sh:unidad", { detail: { id: u.id || selectUnidad.value, numero: u.numero, placa: u.placa, chofer: u.chofer, telefono: u.telefono || u.yape || "", bloqueado: estadoBloqueo(u).bloqueado } }));
       const deuda = r2(u.deuda);
       const limite = Number(EMPRESA_CONFIG.limiteDeudaBloqueo || 100);
       const margen = Math.max(0, limite - Math.max(0, deuda));
@@ -2150,6 +2170,7 @@
   <script src="./interacciones.js"></script>
   <script src="./carita.js"></script>
   <script type="module" src="./servicio.js"></script>
+  <script type="module" src="./viajes.js"></script>
   <script type="module" src="./radio.js"></script>
 </body>
 </html>

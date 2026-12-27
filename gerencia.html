@@ -730,7 +730,7 @@
 
     // Resumen del inicio y contadores del menú (solo muestra; no cambia datos)
     function actualizarResumen() {
-      const pedidos = retornos.filter(r => r.estado !== "asignado").length;
+      const pedidos = retornos.filter(r => (r.estado || "pendiente") === "pendiente").length;
       const sinConstancia = solicitudes.filter(s => (s.estado || "pendiente") === "pendiente").length;
       const porVerificar = solicitudes.filter(s => s.estado === "pago_por_verificar").length;
       const facturas = sinConstancia + porVerificar;
@@ -880,11 +880,14 @@
           <div>
             <div class="flex justify-between items-center gap-2">
               <span class="font-extrabold text-[#082022]">${esc(r.origen)} → ${esc(r.destino)}</span>
-              <span class="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full shrink-0 ${r.estado === 'asignado' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
-                ${r.estado === 'asignado' ? 'Unidad #' + esc(r.unidadAsignada) : 'Pendiente'}
+              <span class="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full shrink-0 ${r.estado === 'asignado' ? 'bg-emerald-100 text-emerald-800' : r.estado === 'cancelado' ? 'bg-slate-200 text-slate-600' : 'bg-amber-100 text-amber-800'}">
+                ${r.estado === 'asignado' ? 'Unidad #' + esc(r.unidadAsignada) : r.estado === 'cancelado' ? 'Cancelado' : 'Pendiente'}
               </span>
             </div>
             <p class="text-slate-600 mt-1"><b>Hora/Contacto:</b> ${esc(r.horaContacto)} • <b>Cliente:</b> ${esc(r.empresa)}</p>
+            ${r.estado === 'pendiente' ? `<p class="mt-1.5 text-[11px] font-semibold text-amber-800">Visible para todos los conductores: el primero que acepta se lo lleva. También puedes asignarlo tú.</p>` : ''}
+            ${r.estado === 'asignado' && r.aceptadoPor === 'conductor' ? `<p class="mt-1 text-[11px] font-semibold text-emerald-700">Lo aceptó el conductor desde su app.</p>` : ''}
+            ${r.estado === 'cancelado' ? `<p class="mt-1 text-[11px] font-semibold text-slate-500">El pasajero canceló el pedido.</p>` : ''}
             ${est ? `<p class="mt-1.5"><span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${est[1]}">${est[0]}</span></p>` : ""}
           </div>
           ${s && s.estado !== "terminado" ? `
@@ -892,7 +895,7 @@
             <a href="${linkWhatsapp(r.contacto, msg)}" target="_blank" class="text-center bg-[#1fa855] hover:bg-[#1a9a4d] text-white font-bold px-3 py-1.5 rounded-xl text-[11px]">Enviar seguimiento al pasajero</a>
             <a href="${enlaceSeguimiento(s.token)}" target="_blank" class="text-center bg-white border border-slate-300 hover:bg-slate-50 text-[#082022] font-bold px-3 py-1.5 rounded-xl text-[11px]">Ver seguimiento</a>
           </div>` : ""}
-          ${enCurso || (s && s.estado === "terminado") ? "" : `
+          ${enCurso || (s && s.estado === "terminado") || r.estado === "cancelado" ? "" : `
           <div class="flex items-center gap-2 pt-1">
             <select id="selRet-${r.id}" class="flex-1 rounded-xl bg-[#f8fafa] border border-slate-300 px-2.5 py-1.5 text-xs font-semibold text-[#082022]">
               ${unidades.filter(u => !estaBloqueada(u)).map(u => `<option value="${u.numero}">Unidad #${u.numero} (${esc(u.chofer)})</option>`).join("")}

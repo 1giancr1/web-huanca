@@ -528,6 +528,9 @@
 
         <p id="txtWaRetorno" class="hidden text-[11px] font-semibold rounded-xl px-3 py-2"></p>
 
+        <!-- Estado del pedido en vivo: buscando conductor → conductor encontrado -->
+        <div id="estadoPedido" class="hidden"></div>
+
         <div id="resumenRetornoBox" class="text-left bg-white border border-slate-200 rounded-2xl p-3.5 text-xs space-y-1 text-slate-700"></div>
 
         <a id="btnWhatsappRetorno" href="#" target="_blank"
@@ -612,7 +615,7 @@
     import {
       db, doc, onSnapshot, addDoc, collection, query, orderBy, serverTimestamp, runTransaction,
       isFirebaseConfigured, EMPRESA_CONFIG, cargarFlota, generarTicket, estaBloqueada,
-      refOperacion, normalizarOperacion, linkWhatsapp, avisarWhatsapp
+      refOperacion, normalizarOperacion, linkWhatsapp, avisarWhatsapp, enlaceSeguimiento, esc
     } from "./firebase-config.js";
     import { elegirLugar } from "./selector-lugar.js";
 
@@ -886,6 +889,9 @@
         txtWa.classList.add("hidden");
         if (isFirebaseConfigured && db) {
           const refRet = await addDoc(collection(db, "retornos"), registroRetorno);
+          // Seguimiento del pedido en vivo (y se recuerda por si la persona recarga la página)
+          try { localStorage.setItem("sh_pedido_actual", JSON.stringify({ id: refRet.id, ms: Date.now() })); } catch (e) {}
+          seguirPedido(refRet.id);
           // Confirmación automática al WhatsApp del pasajero (la envía el servidor)
           txtWa.className = "text-[11px] font-semibold rounded-xl px-3 py-2 bg-sky-50 border border-sky-200 text-sky-800";
           txtWa.textContent = `Enviando la confirmación a tu WhatsApp ${whatsapp}…`;
@@ -935,7 +941,113 @@
       }
     });
 
+    // -----------------------------------------------------------------------
+    // Estado del pedido en vivo: los conductores lo ven y el primero que acepta se lo lleva
+    // -----------------------------------------------------------------------
+    let dejarPedido = null, dejarServicioPedido = null;
+    function seguirPedido(id) {
+      if (!isFirebaseConfigured || !db) return;
+      if (dejarPedido) dejarPedido();
+      if (dejarServicioPedido) { dejarServicioPedido(); dejarServicioPedido = null; }
+      const caja = document.getElementById("estadoPedido");
+      caja.classList.remove("hidden");
+      let servicioVisto = null;
+      dejarPedido = onSnapshot(doc(db, "retornos", id), (snap) => {
+        if (!snap.exists()) { pintarPedido({ estado: "no_existe" }); return; }
+        const r = snap.data();
+        if (r.estado === "asignado" && r.servicioId && servicioVisto !== r.servicioId) {
+          servicioVisto = r.servicioId;
+          if (dejarServicioPedido) dejarServicioPedido();
+          dejarServicioPedido = onSnapshot(doc(db, "servicios", r.servicioId), (ss) => pintarPedido(r, ss.exists() ? ss.data() : null));
+        }
+        if (r.estado !== "asignado") pintarPedido(r, null);
+      });
+      caja.onclick = async (e) => {
+        if (!e.target.closest("[data-cancelar]")) return;
+        const b = e.target.closest("[data-cancelar]");
+        b.disabled = true; b.textContent = "Cancelando…";
+        try {
+          await runTransaction(db, async (tx) => {
+            const ref = doc(db, "retornos", id);
+            const s = await tx.get(ref);
+            if (!s.exists() || s.data().estado !== "pendiente") throw new Error("ya_aceptado");
+            tx.update(ref, { estado: "cancelado", canceladoMs: Date.now(), canceladoPor: "pasajero" });
+          });
+        } catch (err) {
+          b.disabled = false; b.textContent = "Cancelar pedido";
+          if (err.message === "ya_aceptado") alertaPedido("Un conductor ya aceptó tu viaje: ya no se puede cancelar desde aquí. Escribe a la central si lo necesitas.");
+        }
+      };
+    }
+    function alertaPedido(t) {
+      const p = document.getElementById("estadoPedidoAlerta");
+      if (p) { p.textContent = t; p.classList.remove("hidden"); }
+    }
+    function pintarPedido(r, s) {
+      const caja = document.getElementById("estadoPedido");
+      const est = r.estado;
+      if (est === "pendiente") {
+        caja.innerHTML = `
+          <div class="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-4 text-left space-y-2">
+            <div class="flex items-center gap-3">
+              <span class="relative flex w-9 h-9 shrink-0"><span class="absolute inset-0 rounded-full bg-amber-400/40 animate-ping"></span><span class="relative w-9 h-9 rounded-full bg-amber-400 flex items-center justify-center text-lg">🚕</span></span>
+              <div>
+                <p class="text-sm font-extrabold text-amber-900">Buscando conductor…</p>
+                <p class="text-[11px] text-amber-900/80">Tu pedido ya lo ven todos los conductores disponibles. Te avisamos aquí y por WhatsApp apenas uno acepte.</p>
+              </div>
+            </div>
+            <p id="estadoPedidoAlerta" class="hidden text-[11px] font-semibold text-rose-700"></p>
+            <button type="button" data-cancelar="1" class="w-full py-2 rounded-xl bg-white border border-amber-300 text-amber-900 text-[11px] font-bold">Cancelar pedido</button>
+          </div>`;
+      } else if (est === "asignado") {
+        const termino = s && s.estado === "terminado";
+        const link = s && s.token ? enlaceSeguimiento(s.token) : "";
+        caja.innerHTML = `
+          <div class="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-4 text-left space-y-2.5">
+            <div class="flex items-center gap-3">
+              <span class="w-9 h-9 rounded-full bg-emerald-500 text-white flex items-center justify-center text-lg shrink-0">✓</span>
+              <div class="min-w-0">
+                <p class="text-sm font-extrabold text-emerald-900">${termino ? "Tu viaje terminó" : "¡Conductor encontrado!"}</p>
+                <p class="text-[11px] text-emerald-900/80 truncate">${s ? `${esc(s.chofer || "Tu conductor")} · Unidad #${esc(s.unidadNumero || r.unidadAsignada || "—")} · placa ${esc(s.placa || "—")}` : `Unidad #${esc(r.unidadAsignada || "—")}`}</p>
+              </div>
+            </div>
+            ${link && !termino ? `<a href="${link}" class="block text-center py-3 rounded-xl bg-[#082022] text-white text-sm font-bold">Ver mi taxi en vivo</a>
+            <p class="text-[10px] text-emerald-900/70 text-center">También te enviamos este enlace por WhatsApp.</p>` : ""}
+          </div>`;
+      } else if (est === "cancelado") {
+        caja.innerHTML = `<div class="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-left"><p class="text-sm font-extrabold text-slate-700">Pedido cancelado</p><p class="text-[11px] text-slate-500">Si todavía necesitas movilidad, haz un pedido nuevo.</p></div>`;
+        try { localStorage.removeItem("sh_pedido_actual"); } catch (e) {}
+      } else {
+        caja.innerHTML = `<div class="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-left"><p class="text-sm font-extrabold text-slate-700">No encontramos tu pedido</p></div>`;
+      }
+    }
+    // Si la persona vuelve a abrir la página con un pedido reciente, se le muestra su estado
+    (async () => {
+      let guardado = null;
+      try { guardado = JSON.parse(localStorage.getItem("sh_pedido_actual") || "null"); } catch (e) {}
+      if (!guardado || !guardado.id || Date.now() - guardado.ms > 12 * 3600 * 1000 || !isFirebaseConfigured || !db) return;
+      const parar = onSnapshot(doc(db, "retornos", guardado.id), (snap) => {
+        parar();
+        if (!snap.exists()) return;
+        const r = snap.data();
+        if (r.estado !== "pendiente" && r.estado !== "asignado") return;
+        document.getElementById("badgeTicketRetorno").textContent = `#${r.ticketCodigo || ""}`;
+        document.getElementById("resumenRetornoBox").innerHTML = `
+          <div><b>Recojo:</b> ${esc(r.origen)}</div>
+          <div><b>Destino:</b> ${esc(r.destino)}</div>
+          <div><b>Horario:</b> ${esc(String(r.horaContacto || "").split("•")[0].trim())} (${esc(r.pasajeros || "")})</div>`;
+        document.getElementById("formRetornoBody").classList.add("hidden");
+        document.getElementById("exitoRetornoBody").classList.remove("hidden");
+        document.querySelector('.pasajeroTabBtn[data-tab="tabRetorno"]')?.click();
+        seguirPedido(guardado.id);
+      });
+    })();
+
     document.getElementById("btnNuevoRetorno").addEventListener("click", () => {
+      if (dejarPedido) { dejarPedido(); dejarPedido = null; }
+      if (dejarServicioPedido) { dejarServicioPedido(); dejarServicioPedido = null; }
+      document.getElementById("estadoPedido").classList.add("hidden");
+      try { localStorage.removeItem("sh_pedido_actual"); } catch (e) {}
       lugarOrigen = null; lugarDestino = null;
       pintarLugar("origen"); pintarLugar("destino");
       document.getElementById("exitoRetornoBody").classList.add("hidden");

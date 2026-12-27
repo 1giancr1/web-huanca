@@ -100,6 +100,8 @@ function aviso(texto, tipo = "info") {
 }
 
 function pintar() {
+  // Para la pestaña Viajes (viajes.js): no se acepta otro viaje con un servicio en curso
+  document.body.dataset.servicio = srv ? "activo" : "";
   pintarAsignados();
   pintarNavegacion();
   pintarContacto();
@@ -766,6 +768,8 @@ async function iniciarServicio(asignado) {
   }
 }
 ui.iniciar.addEventListener("click", () => iniciarServicio(null));
+// Viaje aceptado desde la pestaña "Viajes" (viajes.js): se inicia de inmediato
+document.addEventListener("sh:iniciarAsignado", (e) => { if (e.detail && !srv) iniciarServicio(e.detail); });
 
 // Servicios que la central asignó a esta unidad (retornos), listos para iniciar
 let asignados = [];
