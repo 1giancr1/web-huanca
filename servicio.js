@@ -922,6 +922,11 @@ function recibir(p) {
   if (p.rumbo == null || isNaN(p.rumbo)) {
     p.rumbo = ultimaPos && distancia(ultimaPos, p) > 4 ? rumboEntre(ultimaPos, p) : (ultimaPos ? ultimaPos.rumbo : null);
   }
+  // Velocidad: la del GPS, o calculada con el movimiento (para el velocímetro y el zoom de la navegación)
+  if ((p.vel == null || isNaN(p.vel)) && ultimaPos && p.ms > ultimaPos.ms) {
+    const dt = (p.ms - ultimaPos.ms) / 1000;
+    if (dt >= 0.5 && dt <= 30) p.vel = distancia(ultimaPos, p) / dt;
+  }
   ultimaPos = p;
   navegar();
   const r = n => Math.round(n * 1e6) / 1e6;
