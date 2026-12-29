@@ -12,6 +12,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(RadioFondoPlugin.class);   // radio en segundo plano
+        registerPlugin(VozPlugin.class);          // indicaciones por voz de la navegación
         RadioService.paginaEscucha = false;       // la página nueva todavía no escucha
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);

@@ -155,6 +155,138 @@ let mapa = null, mTaxi = null;                                  // mini mapa (se
 let navAbierta = false, navMapa = null, navTaxi = null, navDestino = null, navLinea = null, navBorde = null, navRecta = null;
 let navSeguir = true, panelDibujado = null, tarjetaDibujada = null;
 
+// ---------------------------------------------------------------------------
+// Modo "Iniciar viaje" (como Google Maps): el mapa gira con el vehículo, lo sigue de cerca
+// y avanza suave entre posición y posición; indicaciones por voz.
+// ---------------------------------------------------------------------------
+let guiando = false, rutaN = 0, anunciados = new Set(), wakeGuia = null;
+let vozActiva = (() => { try { return localStorage.getItem("sh_voz") !== "0"; } catch (e) { return true; } })();
+const cam = { desde: null, hasta: null, t0: 0, dur: 1000, rumboDesde: 0, rumboHasta: 0, vis: null, rumboVis: null, raf: 0, zoom: 17 };
+const VOZ = enApp && window.Capacitor.Plugins ? (window.Capacitor.Plugins.Voz || null) : null;
+
+function hablar(texto) {
+  if (!vozActiva || !texto) return;
+  if (VOZ) { VOZ.hablar({ texto }).catch(() => {}); return; }
+  try {
+    if (!("speechSynthesis" in window)) return;
+    const u = new SpeechSynthesisUtterance(texto);
+    u.lang = "es-PE"; u.rate = 1;
+    speechSynthesis.cancel(); speechSynthesis.speak(u);
+  } catch (e) {}
+}
+async function pantallaEncendida(si) {
+  if (VOZ && VOZ.pantalla) { VOZ.pantalla({ encendida: !!si }).catch(() => {}); return; }
+  try {
+    if (si && !wakeGuia && "wakeLock" in navigator) wakeGuia = await navigator.wakeLock.request("screen");
+    if (!si && wakeGuia) { await wakeGuia.release(); wakeGuia = null; }
+  } catch (e) {}
+}
+function proyectar(p, rumbo, metros) {
+  const R = 6371000, d = metros / R, b = rumbo * Math.PI / 180, f1 = p.lat * Math.PI / 180, l1 = p.lng * Math.PI / 180;
+  const f2 = Math.asin(Math.sin(f1) * Math.cos(d) + Math.cos(f1) * Math.sin(d) * Math.cos(b));
+  const l2 = l1 + Math.atan2(Math.sin(b) * Math.sin(d) * Math.cos(f1), Math.cos(d) - Math.sin(f1) * Math.sin(f2));
+  return { lat: f2 * 180 / Math.PI, lng: l2 * 180 / Math.PI };
+}
+
+// Posición "pegada a la calle" y rumbo del camino (más estable que el GPS solo)
+function objetivoCamara() {
+  if (!ultimaPos) return null;
+  let pos = { lat: ultimaPos.lat, lng: ultimaPos.lng }, rumbo = ultimaPos.rumbo;
+  if (ruta && av && av.fueraM < 35 && ruta.pts[av.idx + 1]) {
+    pos = { lat: av.punto[0], lng: av.punto[1] };
+    const a = ruta.pts[av.idx], b = ruta.pts[av.idx + 1];
+    rumbo = rumboEntre({ lat: a[0], lng: a[1] }, { lat: b[0], lng: b[1] });
+  }
+  if (rumbo == null || isNaN(rumbo)) rumbo = cam.rumboVis != null ? cam.rumboVis : 0;
+  return { pos, rumbo };
+}
+// Con cada posición nueva: la cámara viaja suave desde donde está hasta la posición nueva
+function moverCamara() {
+  if (!guiando || !navMapa) return;
+  const o = objetivoCamara();
+  if (!o) return;
+  cam.desde = cam.vis || o.pos; cam.hasta = o.pos;
+  cam.rumboDesde = cam.rumboVis != null ? cam.rumboVis : o.rumbo; cam.rumboHasta = o.rumbo;
+  cam.t0 = performance.now(); cam.dur = 1000;
+  const v = ultimaPos && ultimaPos.vel != null ? ultimaPos.vel : 0;
+  cam.zoom = v > 17 ? 16 : v > 8 ? 17 : 18;          // más lejos a más velocidad
+  if (!cam.raf) cam.raf = requestAnimationFrame(pasoCamara);
+}
+function pasoCamara(t) {
+  cam.raf = 0;
+  if (!guiando || !navMapa || !navAbierta || !cam.hasta) return;
+  const k = Math.min(1, (t - cam.t0) / cam.dur);
+  const dr = ((cam.rumboHasta - cam.rumboDesde + 540) % 360) - 180;
+  cam.vis = { lat: cam.desde.lat + (cam.hasta.lat - cam.desde.lat) * k, lng: cam.desde.lng + (cam.hasta.lng - cam.desde.lng) * k };
+  cam.rumboVis = (cam.rumboDesde + dr * k + 360) % 360;
+  colocarCamara(cam.vis, cam.rumboVis, cam.zoom);
+  if (k < 1) cam.raf = requestAnimationFrame(pasoCamara);
+}
+function colocarCamara(pos, rumbo, zoom) {
+  if (navSeguir) {
+    // El vehículo queda abajo de la pantalla para ver lo que viene adelante
+    const alto = navMapa.getSize().y;
+    const mpp = 156543.03392 * Math.cos(pos.lat * Math.PI / 180) / Math.pow(2, zoom);
+    const centro = proyectar(pos, rumbo, alto * 0.27 * mpp);
+    if (navMapa.setBearing) navMapa.setBearing(360 - rumbo);
+    navMapa.setView([centro.lat, centro.lng], zoom, { animate: false });
+  }
+  if (navTaxi) {
+    navTaxi.setLatLng([pos.lat, pos.lng]);
+    girarTaxi(rumbo);
+  }
+}
+function girarTaxi(rumbo) {
+  const svg = navTaxi && navTaxi.getElement() && navTaxi.getElement().querySelector("svg");
+  const giro = navMapa && navMapa.getBearing ? navMapa.getBearing() : 0;
+  if (svg && rumbo != null) svg.style.transform = `rotate(${(rumbo + giro) % 360}deg)`;
+}
+
+function iniciarGuia(conVoz = true) {
+  if (!srv || !ruta || guiando) return;
+  guiando = true;
+  srv.guia = srv.fase; guardar(CLAVE, srv);
+  navSeguir = true; $("navCentrar") && $("navCentrar").classList.add("hidden");
+  cam.vis = null; cam.rumboVis = null; anunciados = new Set();
+  pantallaEncendida(true);
+  panelDibujado = null;
+  const o = objetivo();
+  if (conVoz && av) {
+    const ins = instruccion(av.siguiente && av.siguiente.tipo !== "arrive" ? av.siguiente : null, o ? o.texto : "");
+    hablar(`Iniciando ruta ${srv.fase === "destino" ? "al destino" : "hacia el pasajero"}. ${textoDist(av.faltaM)}, ${textoMin(av.faltaS)}. ${ins.texto}.`);
+  }
+  moverCamara();
+  actualizarNav();
+}
+function salirGuia() {
+  guiando = false;
+  if (srv) { delete srv.guia; guardar(CLAVE, srv); }
+  if (cam.raf) cancelAnimationFrame(cam.raf); cam.raf = 0;
+  if (navMapa && navMapa.setBearing) navMapa.setBearing(0);
+  pantallaEncendida(false);
+  if (VOZ) VOZ.detener().catch(() => {}); else { try { speechSynthesis.cancel(); } catch (e) {} }
+  panelDibujado = null; ajustarVista = true;
+  actualizarNav();
+}
+
+// Indicaciones por voz antes de cada maniobra (~500 m, ~150 m y al llegar a la esquina)
+function anunciar() {
+  if (!guiando || !ruta || !av || !av.siguiente) return;
+  const sig = av.siguiente, d = av.distSiguiente, o = objetivo();
+  const ins = instruccion(sig.tipo === "arrive" ? null : sig, o ? o.texto : "");
+  const frase = ins.texto.charAt(0).toLowerCase() + ins.texto.slice(1);
+  const clave = `${rutaN}|${sig.idx}|`;
+  const marcas = [["lejos", 650, 350], ["cerca", 230, 90], ["ya", 45, -1]];
+  for (const [n, max, min] of marcas) {
+    if (d <= max && d > min && !anunciados.has(clave + n)) {
+      anunciados.add(clave + n);
+      if (n === "ya") hablar(sig.tipo === "arrive" ? ins.texto : `${ins.texto}.`);
+      else hablar(`En ${d >= 1000 ? (d / 1000).toFixed(1).replace(".", ",") + " kilómetros" : Math.round(d / 50) * 50 + " metros"}, ${frase}.`);
+      break;
+    }
+  }
+}
+
 function conViaje() { return !!srv && !srv.cerrando && !!(srv.recojo || srv.destino); }
 function objetivo() {
   if (!conViaje()) return null;
@@ -210,7 +342,11 @@ async function asegurarRuta(forzar = false) {
     if (!srv || srv.id !== id || srv.fase !== fase) return;
     const nueva = !ruta || ruta.fase !== fase;
     ruta = { ...r, fase }; av = avance(ruta, ultimaPos); fueraN = 0; errorRuta = "";
-    if (nueva) { ajustarVista = true; navSeguir = true; }
+    rutaN++;
+    if (nueva && !guiando) { ajustarVista = true; navSeguir = true; }
+    // Si venía guiando en esta etapa (por ejemplo, tras recargar la app), sigue guiando
+    if (!guiando && srv.guia === fase && navAbierta) setTimeout(() => iniciarGuia(false), 50);
+    if (guiando) moverCamara();
     setDoc(doc(db, "servicios", id, "ruta", "actual"), {
       fase, poly: r.poly, distM: r.distM, durS: r.durS, hasta: { lat: hasta.lat, lng: hasta.lng, aprox: !!hasta.aprox }, ms: Date.now()
     }).catch(() => {});
@@ -248,15 +384,24 @@ function navegar() {
   else {
     av = avance(ruta, ultimaPos, av ? av.idx : null);
     const tolerancia = Math.max(45, Math.min(ultimaPos.acc || 0, 100));
-    if (av && av.fueraM > tolerancia) { if (++fueraN >= 2) asegurarRuta(true); }
+    if (av && av.fueraM > tolerancia) {
+      if (++fueraN >= 2) {
+        if (guiando && !calculando && Date.now() - ultimoCalculoMs >= RECALCULO_MIN_MS) hablar("Recalculando la ruta.");
+        asegurarRuta(true);
+      }
+    }
     else fueraN = 0;
+    anunciar();
   }
+  moverCamara();
   // La llegada la marca el conductor con «Ya llegué», que solo aparece cerca del punto (pintarPanelNav).
   // (Antes se marcaba sola a LLEGADA_M; se dejó al botón para que el aviso al pasajero sea a propósito.)
 }
 
 async function cambiarFase(fase) {
   if (!srv) return;
+  // Cada etapa se inicia con su botón «Iniciar viaje» (como Google Maps)
+  if (guiando) salirGuia();
   srv.fase = fase;
   ruta = null; av = null; fueraN = 0; cercaN = 0; ultimoCalculoMs = 0; errorRuta = "";
   guardar(CLAVE, srv);
@@ -399,15 +544,30 @@ function crearNav() {
         <p id="navTexto" class="text-sm font-semibold text-white/85 mt-1 leading-snug">Calculando la ruta…</p>
       </div>
     </div>
+    <div id="navLuego" class="hidden bg-[#14504f] text-white/90 text-xs font-bold px-4 py-1.5 relative z-[690] shadow"></div>
     <div class="relative flex-1 min-h-0">
       <div id="navMapa" class="absolute inset-0 z-0"></div>
-      <button id="navCentrar" type="button" class="hidden absolute right-3 bottom-7 z-[500] bg-white text-[#082022] text-xs font-bold px-3.5 py-2.5 rounded-xl shadow-md border border-slate-200">Centrar</button>
+      <button id="navVoz" type="button" aria-label="Voz" class="absolute right-3 top-3 z-[500] w-11 h-11 rounded-full bg-white text-lg shadow-md border border-slate-200 flex items-center justify-center"></button>
+      <div id="navVel" class="hidden absolute left-3 bottom-7 z-[500] w-14 h-14 rounded-full bg-white border-2 border-slate-300 shadow-md flex flex-col items-center justify-center leading-none">
+        <span id="navVelNum" class="text-lg font-extrabold text-[#082022]">0</span><span class="text-[8px] font-bold text-slate-500">km/h</span>
+      </div>
+      <button id="navCentrar" type="button" class="hidden absolute right-3 bottom-7 z-[500] bg-white text-[#2563eb] text-xs font-extrabold px-3.5 py-2.5 rounded-full shadow-md border border-slate-200">⌖ Volver a centrar</button>
     </div>
     <div id="navPanel" class="bg-white rounded-t-3xl -mt-4 relative z-[600] px-4 pt-3 space-y-2.5 shadow-[0_-10px_30px_-12px_rgba(8,32,34,.35)]" style="padding-bottom:calc(env(safe-area-inset-bottom,0px) + 30px)"></div>`;
   document.body.appendChild(el);
   $("navCentrar").addEventListener("click", () => {
     navSeguir = true; $("navCentrar").classList.add("hidden");
-    if (ultimaPos && navMapa) navMapa.setView([ultimaPos.lat, ultimaPos.lng], Math.max(navMapa.getZoom(), 16));
+    if (guiando) { const o = objetivoCamara(); if (o) colocarCamara(cam.vis || o.pos, cam.rumboVis != null ? cam.rumboVis : o.rumbo, cam.zoom); }
+    else if (ultimaPos && navMapa) navMapa.setView([ultimaPos.lat, ultimaPos.lng], Math.max(navMapa.getZoom(), 16));
+  });
+  const pintarVoz = () => { $("navVoz").textContent = vozActiva ? "🔊" : "🔇"; };
+  pintarVoz();
+  $("navVoz").addEventListener("click", () => {
+    vozActiva = !vozActiva;
+    try { localStorage.setItem("sh_voz", vozActiva ? "1" : "0"); } catch (e) {}
+    pintarVoz();
+    if (vozActiva) hablar("Indicaciones por voz activadas.");
+    else if (VOZ) VOZ.detener().catch(() => {}); else { try { speechSynthesis.cancel(); } catch (e) {} }
   });
 }
 
@@ -418,7 +578,9 @@ function abrirNav() {
   $("navPantalla").classList.remove("hidden");
   document.body.style.overflow = "hidden";
   if (!navMapa && typeof L !== "undefined") {
-    navMapa = L.map("navMapa", { zoomControl: false, attributionControl: true }).setView(ultimaPos ? [ultimaPos.lat, ultimaPos.lng] : [-14.7924, -71.4127], 16);
+    // rotate: el mapa puede girar con el vehículo (complemento leaflet-rotate); sin él queda con el norte arriba
+    navMapa = L.map("navMapa", { zoomControl: false, attributionControl: true, rotate: true, bearing: 0, touchRotate: false, rotateControl: false, shiftKeyRotate: false })
+      .setView(ultimaPos ? [ultimaPos.lat, ultimaPos.lng] : [-14.7924, -71.4127], 16);
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(navMapa);
     navMapa.on("dragstart", () => { navSeguir = false; $("navCentrar").classList.remove("hidden"); });
     // Marcar a mano el punto de recojo/destino cuando el pedido no trae ubicación
@@ -435,6 +597,7 @@ function cerrarNav() {
   document.body.style.overflow = "";
 }
 function limpiarNav() {
+  if (guiando) salirGuia();
   cerrarNav();
   [navTaxi, navDestino, navLinea, navBorde, navRecta].forEach(c => { if (c && navMapa) navMapa.removeLayer(c); });
   navTaxi = navDestino = navLinea = navBorde = navRecta = null;
@@ -451,9 +614,8 @@ function actualizarNav() {
   if (ultimaPos) {
     const ll = [ultimaPos.lat, ultimaPos.lng];
     if (!navTaxi) navTaxi = L.marker(ll, { icon: L.divIcon({ className: "", html: svgFlechaTaxi, iconSize: [40, 40], iconAnchor: [20, 20] }), zIndexOffset: 1000 }).addTo(navMapa);
-    else navTaxi.setLatLng(ll);
-    const svg = navTaxi.getElement()?.querySelector("svg");
-    if (svg && ultimaPos.rumbo != null) svg.style.transform = `rotate(${ultimaPos.rumbo}deg)`;
+    else if (!guiando) navTaxi.setLatLng(ll);          // en modo guía lo mueve la cámara, suave
+    if (!guiando) girarTaxi(ultimaPos.rumbo);
   }
   // Punto de recojo o destino
   const punto = o && (o.pos || (ruta && ruta.hasta));
@@ -480,8 +642,9 @@ function actualizarNav() {
   if (recta) { if (!navRecta) navRecta = L.polyline(recta, { color: "#d97706", weight: 4, dashArray: "8 10" }).addTo(navMapa); else navRecta.setLatLngs(recta); }
   else if (navRecta) { navMapa.removeLayer(navRecta); navRecta = null; }
 
-  // Vista: primero toda la ruta, luego sigue al taxi
-  if (ajustarVista && ultimaPos && (tramo.length > 1 || recta)) {
+  // Vista: en modo guía la maneja la cámara; si no, primero toda la ruta y luego sigue al taxi
+  if (guiando) { /* colocarCamara() */ }
+  else if (ajustarVista && ultimaPos && (tramo.length > 1 || recta)) {
     ajustarVista = false;
     const b = L.latLngBounds(tramo.length > 1 ? tramo : recta).extend([ultimaPos.lat, ultimaPos.lng]);
     navMapa.fitBounds(b, { padding: [40, 40], maxZoom: 17 });
@@ -506,6 +669,21 @@ function actualizarNav() {
   }
   $("navFlecha").textContent = flecha; $("navDistPaso").textContent = dist; $("navTexto").textContent = texto;
 
+  // "Luego…": la maniobra que viene justo después (si está cerca de la siguiente)
+  let luego = "";
+  if (guiando && ruta && av && av.siguiente && av.siguiente.tipo !== "arrive") {
+    const despues = ruta.pasos.find(p => p.idx > av.siguiente.idx && p.tipo !== "depart");
+    if (despues && ruta.cum[despues.idx] - ruta.cum[av.siguiente.idx] < 300) {
+      const i2 = instruccion(despues.tipo === "arrive" ? null : despues, o ? o.texto : "");
+      luego = `Luego  ${i2.flecha}  ${i2.texto}`;
+    }
+  }
+  $("navLuego").textContent = luego;
+  $("navLuego").classList.toggle("hidden", !luego);
+  // Velocímetro (solo en modo guía)
+  $("navVel").classList.toggle("hidden", !guiando);
+  if (guiando) $("navVelNum").textContent = ultimaPos && ultimaPos.vel != null && ultimaPos.vel >= 0 ? Math.round(ultimaPos.vel * 3.6) : 0;
+
   pintarPanelNav(o, punto);
 }
 
@@ -525,9 +703,38 @@ function pintarPanelNav(o, punto) {
   if (cerca && !srv.avisoCercaDado) {
     srv.avisoCercaDado = true; guardar(CLAVE, srv);
     if (navigator.vibrate) navigator.vibrate([120, 80, 120]);
+    if (guiando) hablar("Estás llegando al punto de recojo. Cuando veas al pasajero, toca Ya llegué.");
   }
-  const clave = `${srv.fase}|${srv.waLlego || ""}|${errorRuta}|${!!ruta}|${marcandoPunto}|${cerca}`;
-  if (clave !== panelDibujado) {
+  const cercaDestino = srv.fase === "destino" && !!ruta && !!av && av.faltaM <= 300;
+  if (cercaDestino && guiando && !srv.avisoDestinoDado) {
+    srv.avisoDestinoDado = true; guardar(CLAVE, srv);
+    hablar(`Estás llegando a tu destino, ${srv.destino || ""}.`);
+  }
+  const clave = `${srv.fase}|${srv.waLlego || ""}|${errorRuta}|${!!ruta}|${marcandoPunto}|${cerca}|${guiando}|${cercaDestino}`;
+  if (clave !== panelDibujado && guiando && (srv.fase === "recojo" || srv.fase === "destino")) {
+    // Barra compacta mientras guía (como Google Maps): hora de llegada, lo que falta, salir y chat
+    panelDibujado = clave;
+    panel.innerHTML = `
+      <div class="flex items-center gap-3">
+        <button type="button" data-nav="salirGuia" aria-label="Salir de la navegación" class="w-12 h-12 rounded-full bg-[#f2f6f5] border border-slate-200 text-lg font-extrabold shrink-0">✕</button>
+        <div class="flex-1 min-w-0 text-center">
+          <p id="navEta" class="text-2xl font-extrabold text-emerald-700 leading-none">—</p>
+          <p id="navFalta" class="text-xs font-semibold text-slate-600 mt-1">Calculando…</p>
+        </div>
+        <button type="button" data-chat="1" aria-label="Chat con el pasajero" class="relative w-12 h-12 rounded-full bg-[#082022] text-white text-lg shrink-0">💬<span id="navChatBadge" class="${noLeidos ? "" : "hidden"} absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-extrabold flex items-center justify-center">${noLeidos}</span></button>
+      </div>
+      ${srv.fase === "recojo" && cerca ? `<button type="button" data-nav="llegue" class="w-full py-3.5 rounded-xl bg-emerald-600 text-white font-extrabold text-sm shadow-lg shadow-emerald-600/25">Ya llegué · avisar al pasajero</button>` : ""}
+      ${srv.fase === "destino" && cercaDestino ? `<button type="button" data-nav="terminar" class="w-full py-3.5 rounded-xl bg-rose-600 text-white font-extrabold text-sm">Llegamos · terminar servicio</button>` : ""}
+      <p class="text-[10px] text-slate-400 text-center truncate">${srv.fase === "destino" ? "Destino" : "Recojo"}: ${esc(o ? o.texto : "")}</p>`;
+    panel.querySelectorAll("[data-chat]").forEach(b => b.addEventListener("click", abrirChatPasajero));
+    panel.querySelectorAll("[data-nav]").forEach(b => b.addEventListener("click", () => {
+      const a = b.dataset.nav;
+      if (a === "salirGuia") salirGuia();
+      else if (a === "llegue") { srv.llegadaAuto = true; llegue(); }
+      else if (a === "terminar") ui.terminar.click();
+    }));
+  }
+  else if (clave !== panelDibujado) {
     panelDibujado = clave;
     const pasoN = { recojo: 1, en_punto: 2, destino: 3 }[srv.fase] || 1;
     const etiqueta = { recojo: "Ve a recoger al pasajero", en_punto: "Espera al pasajero", destino: "Lleva al pasajero a su destino" }[srv.fase] || "";
@@ -547,6 +754,7 @@ function pintarPanelNav(o, punto) {
       cuerpo = `
         <p class="text-base font-extrabold text-[#082022] leading-tight">${esc(srv.recojo)}</p>
         <p id="navResumen" class="text-xs font-semibold text-slate-600"></p>
+        ${ruta ? `<button type="button" data-nav="guiar" class="w-full py-3.5 rounded-full bg-[#2563eb] hover:bg-[#1d4ed8] text-white font-extrabold text-base shadow-lg shadow-blue-600/30">▶ Iniciar viaje</button>` : ""}
         ${nombrePasajero() ? `<p class="text-[11px] text-slate-500">Pasajero: ${esc(nombrePasajero())}</p>` : ""}
         ${respaldo}
         ${cerca ? `
@@ -572,6 +780,7 @@ function pintarPanelNav(o, punto) {
       cuerpo = `
         <p class="text-base font-extrabold text-[#082022] leading-tight">${esc(srv.destino)}</p>
         <p id="navResumen" class="text-xs font-semibold text-slate-600"></p>
+        ${ruta ? `<button type="button" data-nav="guiar" class="w-full py-3.5 rounded-full bg-[#2563eb] hover:bg-[#1d4ed8] text-white font-extrabold text-base shadow-lg shadow-blue-600/30">▶ Iniciar viaje al destino</button>` : ""}
         ${respaldo}
         <button type="button" data-nav="terminar" class="w-full py-3 rounded-xl bg-rose-600 text-white font-bold text-sm">Llegamos · terminar servicio</button>`;
     }
@@ -582,12 +791,18 @@ function pintarPanelNav(o, punto) {
       const a = b.dataset.nav;
       if (a === "minimizar") cerrarNav();
       else if (a === "llegue") { srv.llegadaAuto = true; llegue(); }
+      else if (a === "guiar") iniciarGuia();
       else if (a === "marcar") { marcandoPunto = !marcandoPunto; if (marcandoPunto) { navSeguir = false; $("navCentrar").classList.remove("hidden"); } actualizarNav(); }
       else if (a === "terminar") ui.terminar.click();
     }));
   }
   const r = $("navResumen");
   if (r) r.textContent = ruta && av ? resumenRuta() : calculando ? "Calculando la ruta…" : (punto && ultimaPos ? `A ${textoDist(distancia(ultimaPos, punto))} en línea recta` : "");
+  const eta = $("navEta");
+  if (eta && ruta && av) {
+    eta.textContent = new Date(Date.now() + av.faltaS * 1000).toLocaleTimeString("es-PE", { hour: "2-digit", minute: "2-digit" });
+    $("navFalta").textContent = `${textoMin(av.faltaS)} · ${textoDist(av.faltaM)}`;
+  }
 }
 
 // Tarjeta del portal: resumen del paso y botón para volver a la navegación
